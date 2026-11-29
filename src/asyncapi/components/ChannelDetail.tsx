@@ -430,6 +430,11 @@ const messageSelectStyle = css({
   color: 'var(--omnispec-fg-primary)',
   fontSize: 'var(--omnispec-font-size-sm)',
   fontFamily: 'var(--omnispec-font-mono)',
+  // A long message title/name must not push the select past its container —
+  // on a narrow (mobile) viewport an intrinsic-width select scrolled the whole
+  // page sideways. Cap it to the available width and allow it to shrink.
+  maxWidth: '100%',
+  minWidth: 0,
 })
 
 const messageCountStyle = css({

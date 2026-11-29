@@ -20,6 +20,7 @@ import { SchemaBadge } from '@core/components/SchemaViewer/SchemaPrimitives'
 import { BindingsSection } from './BindingsSection'
 import { SecurityRequirementBadges } from './SecurityRequirementBadges'
 import { ExternalDocsLink } from '@asyncapi/components/ExternalDocsLink'
+import { TagChips } from '@asyncapi/components/TagChips'
 import { MessagePayload } from './MessagePayload'
 import { actionLabels, actionColors, channelActionBadge } from '@asyncapi/components/channel-actions'
 import { ReplyMeta } from '@asyncapi/components/ReplyMeta'
@@ -141,24 +142,7 @@ function OperationSchemaColumn({
       </div>
 
       {operation.tags && operation.tags.length > 0 && (
-        <div className={tagChipsStyle}>
-          {operation.tags.map((tag) =>
-            onTagClick ? (
-              <button
-                key={tag.name}
-                type="button"
-                className={tagChipButtonStyle}
-                title={tag.description}
-                aria-pressed={tag.name === activeTag}
-                onClick={() => onTagClick(tag.name)}
-              >
-                {tag.name}
-              </button>
-            ) : (
-              <span key={tag.name} className={tagChipStyle} title={tag.description}>{tag.name}</span>
-            ),
-          )}
-        </div>
+        <TagChips tags={operation.tags} onTagClick={onTagClick} activeTag={activeTag} />
       )}
 
       {operation.description && (
@@ -422,34 +406,4 @@ const contentTypeStyle = css({
 const replyStyle = css({
   paddingLeft: '0.75rem',
   borderLeft: '0.125rem solid var(--omnispec-border-color)',
-})
-
-const tagChipsStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '0.25rem',
-  marginBottom: '0.5rem',
-})
-
-const tagChipStyle = css({
-  fontSize: 'var(--omnispec-font-size-xxs)',
-  fontFamily: 'var(--omnispec-font-mono)',
-  color: 'var(--omnispec-fg-secondary)',
-  backgroundColor: 'var(--omnispec-bg-tertiary)',
-  padding: '1px 0.5rem',
-  borderRadius: '0.625rem',
-})
-
-const tagChipButtonStyle = css({
-  fontSize: 'var(--omnispec-font-size-xxs)',
-  fontFamily: 'var(--omnispec-font-mono)',
-  color: 'var(--omnispec-fg-secondary)',
-  backgroundColor: 'var(--omnispec-bg-tertiary)',
-  padding: '1px 0.5rem',
-  borderRadius: '0.625rem',
-  border: 'none',
-  cursor: 'pointer',
-  '&:hover': {
-    color: 'var(--omnispec-fg-primary)',
-  },
 })

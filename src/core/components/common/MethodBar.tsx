@@ -38,12 +38,17 @@ const pathStyle = css({
 export function MethodBar({ label, path, color, method }: MethodBarProps) {
   return (
     <div className={barStyle}>
-      <Badge
-        label={label}
-        variant={method ? 'method' : 'default'}
-        method={method}
-        color={color}
-      />
+      {/* An empty label (e.g. an AsyncAPI channel that declares no operations)
+          would otherwise render a coloured but textless badge pill — omit the
+          badge entirely and show just the path in that case. */}
+      {label && (
+        <Badge
+          label={label}
+          variant={method ? 'method' : 'default'}
+          method={method}
+          color={color}
+        />
+      )}
       <code className={pathStyle}>{path}</code>
     </div>
   )
