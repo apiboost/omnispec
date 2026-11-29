@@ -36,6 +36,15 @@ export interface ParsedAsyncApiSpec {
   specVersion: string
   servers: AsyncApiServer[]
   channels: AsyncApiChannel[]
+  /**
+   * Every operation across all channels, flattened in document order, each
+   * carrying a `channelName`/`channelAddress` back-reference to the channel it
+   * acts on. This is the spine of the operation-first view (the default for 3.x,
+   * where operations are first-class and reference channels); the channel-first
+   * view reads `channels` instead. 2.x operations appear here too (grouped by
+   * their channel) but 2.x defaults to the channel-first view.
+   */
+  operations: AsyncApiOperation[]
   components: AsyncApiComponents
   tags?: Array<{ name: string; description?: string; displayName?: string; externalDocs?: AsyncApiExternalDocs }>
   tagGroups?: Array<{ name: string; tags: string[] }>
@@ -90,6 +99,15 @@ export interface AsyncApiOperation {
   title?: string
   summary?: string
   description?: string
+  /**
+   * The name (map key) of the channel this operation acts on — its back-reference
+   * to the owning channel. Set for every operation (`__unassigned__` when the
+   * operation references a channel this document doesn't define). Used by the
+   * operation-first view to link each operation card to its channel.
+   */
+  channelName?: string
+  /** The address of the channel this operation acts on (for display on the operation card). */
+  channelAddress?: string
   /**
    * All messages an operation can carry. In 2.x this is the `message.oneOf`
    * list (or a single message); in 3.x it is the resolved `messages` array.

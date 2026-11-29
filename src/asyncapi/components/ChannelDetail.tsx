@@ -13,8 +13,7 @@ import { css, cx } from '@core/styles/css'
 import { mq } from '@core/styles/breakpoints'
 import type { AsyncApiChannel, AsyncApiOperation, AsyncApiMessage } from '@asyncapi/types/asyncapi.types'
 import { MarkdownRenderer } from '@core/components/MarkdownRenderer'
-import { SchemaTree } from '@core/components/SchemaViewer/SchemaTree'
-import { schemaToNodes, buildConstraints } from '@core/components/SchemaViewer/schema-utils'
+import { buildConstraints } from '@core/components/SchemaViewer/schema-utils'
 import { SchemaBadge } from '@core/components/SchemaViewer/SchemaPrimitives'
 import { ExpandableCard } from '@core/components/common/ExpandableCard'
 import { MethodBar } from '@core/components/common/MethodBar'
@@ -22,7 +21,7 @@ import { BindingsSection } from './BindingsSection'
 import { SecurityRequirementBadges } from './SecurityRequirementBadges'
 import { ExternalDocsLink } from '@asyncapi/components/ExternalDocsLink'
 import { TagChips } from '@asyncapi/components/TagChips'
-import { MessagePayload } from './MessagePayload'
+import { MessageView } from './MessageView'
 import { actionLabels, actionColors, channelActionBadge } from '@asyncapi/components/channel-actions'
 import { ReplyMeta } from '@asyncapi/components/ReplyMeta'
 
@@ -225,42 +224,6 @@ function OperationMessages({ operation, idx }: { operation: AsyncApiOperation; i
   )
 }
 
-function MessageView({ message, idx }: { message: AsyncApiMessage; idx: string | number }) {
-  return (
-    <div>
-      <h4 className={sectionTitleStyle}>
-        Message
-        {(message.title ?? message.name) && (
-          <span className={messageTitleStyle}> — {message.title ?? message.name}</span>
-        )}
-      </h4>
-      {message.summary && <p className={messageSummaryStyle}>{message.summary}</p>}
-      {message.contentType && <code className={contentTypeStyle}>{message.contentType}</code>}
-
-      <MessagePayload message={message} idx={idx} />
-
-      {message.correlationId && (
-        <div className={correlationIdStyle}>
-          <span className={correlationIdLabelStyle}>correlationId</span>
-          <code className={correlationIdLocationStyle}>{message.correlationId.location}</code>
-          {message.correlationId.description && (
-            <span className={correlationIdDescStyle}>{message.correlationId.description}</span>
-          )}
-        </div>
-      )}
-
-      {message.headers && (
-        <div className={headersWrapStyle}>
-          <h4 className={sectionTitleStyle}>Headers</h4>
-          <SchemaTree nodes={schemaToNodes(message.headers as Record<string, unknown>)} />
-        </div>
-      )}
-
-      <BindingsSection bindings={message.bindings} title="Message Bindings" />
-    </div>
-  )
-}
-
 // --- Styles matching OpenAPI OperationDetail ---
 
 const bodyStyle = css({
@@ -380,31 +343,6 @@ const opExternalDocsStyle = css({
   marginBottom: '0.75rem',
 })
 
-const messageTitleStyle = css({
-  fontWeight: 400,
-  color: 'var(--omnispec-fg-primary)',
-})
-
-const messageSummaryStyle = css({
-  margin: '0 0 0.5rem',
-  fontSize: 'var(--omnispec-font-size-base)',
-  color: 'var(--omnispec-fg-secondary)',
-})
-
-const contentTypeStyle = css({
-  fontFamily: 'var(--omnispec-font-mono)',
-  fontSize: 'var(--omnispec-font-size-xs)',
-  color: 'var(--omnispec-fg-muted)',
-  display: 'block',
-  marginBottom: '0.5rem',
-  backgroundColor: 'transparent',
-  padding: 0,
-})
-
-const headersWrapStyle = css({
-  marginTop: '1rem',
-})
-
 const messageSelectorStyle = css({
   display: 'flex',
   alignItems: 'center',
@@ -440,35 +378,6 @@ const messageSelectStyle = css({
 const messageCountStyle = css({
   fontSize: 'var(--omnispec-font-size-xs)',
   color: 'var(--omnispec-fg-muted)',
-})
-
-const correlationIdStyle = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '0.5rem',
-  flexWrap: 'wrap',
-  marginTop: '0.75rem',
-})
-
-const correlationIdLabelStyle = css({
-  fontSize: 'var(--omnispec-font-size-xs)',
-  fontWeight: 700,
-  color: 'var(--omnispec-fg-primary)',
-  fontFamily: 'var(--omnispec-font-mono)',
-})
-
-const correlationIdLocationStyle = css({
-  fontFamily: 'var(--omnispec-font-mono)',
-  fontSize: 'var(--omnispec-font-size-xs)',
-  color: 'var(--omnispec-fg-code)',
-  backgroundColor: 'var(--omnispec-bg-tertiary)',
-  padding: '1px 0.375rem',
-  borderRadius: '0.1875rem',
-})
-
-const correlationIdDescStyle = css({
-  fontSize: 'var(--omnispec-font-size-xs)',
-  color: 'var(--omnispec-fg-secondary)',
 })
 
 const replyStyle = css({

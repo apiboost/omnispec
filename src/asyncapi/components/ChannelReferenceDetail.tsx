@@ -21,7 +21,7 @@ import { BindingsSection } from './BindingsSection'
 import { SecurityRequirementBadges } from './SecurityRequirementBadges'
 import { ExternalDocsLink } from '@asyncapi/components/ExternalDocsLink'
 import { TagChips } from '@asyncapi/components/TagChips'
-import { MessagePayload } from './MessagePayload'
+import { MessageView } from './MessageView'
 import { actionLabels, actionColors, channelActionBadge } from '@asyncapi/components/channel-actions'
 import { ReplyMeta } from '@asyncapi/components/ReplyMeta'
 
@@ -223,16 +223,7 @@ function OperationSamplesColumn({ operation, idx, channelHref, onChannelNavigate
   return (
     <div className={samplesColumnStyle}>
       {messages.map((message, i) => (
-        <div key={i}>
-          <h4 className={sectionTitleStyle}>
-            Message
-            {(message.title ?? message.name) && (
-              <span className={messageTitleStyle}> — {message.title ?? message.name}</span>
-            )}
-          </h4>
-          {message.contentType && <code className={contentTypeStyle}>{message.contentType}</code>}
-          <MessagePayload message={message} idx={`${idx}-msg-${i}`} />
-        </div>
+        <MessageView key={i} message={message} idx={`${idx}-msg-${i}`} />
       ))}
 
       {hasReply && reply && (
@@ -240,7 +231,7 @@ function OperationSamplesColumn({ operation, idx, channelHref, onChannelNavigate
           <h4 className={sectionTitleStyle}>Reply</h4>
           <ReplyMeta reply={reply} channelHref={channelHref} onChannelNavigate={onChannelNavigate} />
           {reply.messages.map((message, i) => (
-            <MessagePayload key={i} message={message} idx={`${idx}-reply-${i}`} />
+            <MessageView key={i} message={message} idx={`${idx}-reply-${i}`} />
           ))}
         </div>
       )}
@@ -386,21 +377,6 @@ const opSummaryStyle = css({
   fontSize: 'var(--omnispec-font-size-sm)',
   color: 'var(--omnispec-fg-secondary)',
   overflowWrap: 'anywhere',
-})
-
-const messageTitleStyle = css({
-  fontWeight: 400,
-  color: 'var(--omnispec-fg-primary)',
-})
-
-const contentTypeStyle = css({
-  fontFamily: 'var(--omnispec-font-mono)',
-  fontSize: 'var(--omnispec-font-size-xs)',
-  color: 'var(--omnispec-fg-muted)',
-  display: 'block',
-  marginBottom: '0.5rem',
-  backgroundColor: 'transparent',
-  padding: 0,
 })
 
 const replyStyle = css({

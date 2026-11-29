@@ -50,4 +50,35 @@ describe('ChannelReferenceDetail layout', () => {
     expect(summaries.length).toBeGreaterThan(0)
     expect(getComputedStyle(summaries[0]).flexBasis).toBe('100%')
   })
+
+  it('shows correlationId and headers in the samples column (not only payload)', () => {
+    // Reference mode previously rendered MessagePayload directly and dropped a
+    // message's correlationId + headers. Routing the samples column through the
+    // shared MessageView restores them.
+    const channel: AsyncApiChannel = {
+      name: 'orders',
+      address: 'orders',
+      operations: [
+        {
+          action: 'send',
+          operationId: 'placeOrder',
+          messages: [
+            {
+              name: 'Order',
+              contentType: 'application/json',
+              correlationId: { location: '$message.header#/correlationId', description: 'Trace id' },
+              headers: { type: 'object', properties: { 'x-trace': { type: 'string' } } },
+              payload: { type: 'object', properties: { id: { type: 'string' } } },
+            },
+          ],
+        },
+      ],
+    }
+    renderRef(channel)
+
+    // correlationId label + its header location, and the Headers section, all render.
+    expect(screen.getAllByText('correlationId').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Headers').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('x-trace').length).toBeGreaterThan(0)
+  })
 })
