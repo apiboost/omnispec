@@ -58,7 +58,7 @@ export function ChannelDetail({ channel, id, expandAll, expandGeneration, onTagC
       expandGeneration={expandGeneration}
     >
       {/* Method bar — matches OpenAPI MethodBar pattern */}
-      <MethodBar label={headerBadge.label} path={channel.address} color={headerBadge.color} />
+      <MethodBar label={headerBadge.label} path={channel.address} color={headerBadge.color} textColor={headerBadge.textColor} />
 
       {/* Body content */}
       <div className={bodyStyle}>

@@ -15,6 +15,8 @@ interface MethodBarProps {
   label: string
   path: string
   color?: string
+  /** Paired on-colour text for `color` (e.g. an AsyncAPI channel action badge). */
+  textColor?: string
   method?: 'get' | 'post' | 'put' | 'delete' | 'patch' | 'options' | 'head'
 }
 
@@ -35,7 +37,7 @@ const pathStyle = css({
   wordBreak: 'break-all',
 })
 
-export function MethodBar({ label, path, color, method }: MethodBarProps) {
+export function MethodBar({ label, path, color, textColor, method }: MethodBarProps) {
   return (
     <div className={barStyle}>
       {/* An empty label (e.g. an AsyncAPI channel that declares no operations)
@@ -47,6 +49,7 @@ export function MethodBar({ label, path, color, method }: MethodBarProps) {
           variant={method ? 'method' : 'default'}
           method={method}
           color={color}
+          textColor={textColor}
         />
       )}
       <code className={pathStyle}>{path}</code>
