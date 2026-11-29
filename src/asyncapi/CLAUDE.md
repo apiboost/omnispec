@@ -1,6 +1,6 @@
 # CLAUDE.md — `src/asyncapi/`
 
-AsyncAPI 2.x and 3.x renderer. Bundled in the **Free tier** alongside OpenAPI. The structural difference between 2.x (channel-centric) and 3.x (operations-as-first-class) is handled by the parser, not the components.
+AsyncAPI 2.x and 3.x renderer. Bundled in the **Free tier** alongside OpenAPI. The structural difference between 2.x (channel-centric) and 3.x (operations-as-first-class) is normalized by the parser into one model (never branch on version inside a component); the renderer then presents that model **channel-first or operation-first**, defaulting per version (see 2.x vs 3.x Normalization).
 
 ---
 
@@ -15,7 +15,15 @@ asyncapi/
 │   ├── ServerList.tsx        Servers: URL (with highlighted {variables}), protocol,
 │   │                         variables (default/enum/description), security, bindings;
 │   │                         a tab selector picks one server when several are defined
-│   ├── ChannelDetail.tsx     Channel card: params, operations, messages, bindings, reply
+│   ├── ChannelDetail.tsx     Channel card (channel-first): params, operations, messages…
+│   ├── ChannelReferenceDetail.tsx  Channel card in reference (3-panel) mode; exports the
+│   │                         shared OperationSchemaColumn / OperationSamplesColumn
+│   ├── OperationCard.tsx     Operation card (operation-first): top-level op + channel chip
+│   ├── OperationHeader.tsx   Shared op header: action badge, x-badges, op id <h3>, summary
+│   ├── OperationMessages.tsx Shared multi-message selector (oneOf / messages[])
+│   ├── MessageView.tsx       Shared single message: contentType, payload, correlationId, headers
+│   ├── ChannelParameters.tsx Shared channel-parameter list
+│   ├── ActionLegend.tsx      Version-aware send/receive vs publish/subscribe perspective note
 │   ├── BindingsSection.tsx   Generic protocol-binding renderer (all protocols)
 │   ├── SecuritySchemesSection.tsx  components.securitySchemes (all scheme types)
 │   ├── ComponentsSection.tsx Reusable component messages + schemas
@@ -51,7 +59,12 @@ The internal action vocabulary deliberately keeps both 2.x and 3.x labels becaus
 
 The channel header `MethodBar` lists **every distinct action** a channel carries (e.g. `PUB / SUB`) so a channel with both publish and subscribe is not mislabelled as one-way; the per-operation badges stay per-action. The shared action label/colour maps and the `channelActionBadge` helper live in `components/channel-actions.ts` (used by both `ChannelDetail` and `ChannelReferenceDetail`). A channel that declares **no operations** has no action, so `MethodBar` renders **no badge at all** (just the path) rather than an empty coloured pill — the guard lives in the shared `MethodBar` (any empty `label` suppresses the badge).
 
-Because the model is channel-centric, the sidebar groups by channel by default. A **"Group by: Channel | Operation"** toggle (`AsyncApiSpec.tsx`) offers the operation-first index that 3.x users expect — operation-mode entries navigate to the owning channel's card (expanding it via `useHashScroll`/`onExpandRequest`). Main content stays channel-centric in both modes.
+The parser also exposes a flat `operations[]` (every operation, each with a `channelName`/`channelAddress` back-reference) so the renderer can present **either** spine. A **"Group by: Channel | Operation"** toggle (`AsyncApiSpec.tsx`) switches the **actual content + sidebar**, not just the nav labels. The default is **version-aware**: AsyncAPI 3.x (operations are first-class, referencing channels) defaults to the **operation-first** view; 2.x (channel-centric) defaults to channel-first. The user's toggle choice overrides the default (`navGroupingOverride`).
+
+- **Channel-first** renders `ChannelCard` (`ChannelDetail`/`ChannelReferenceDetail`) with operations nested inside each channel.
+- **Operation-first** renders `OperationCard` per operation — a top-level card whose body reuses the shared reference columns (`OperationSchemaColumn` = operation metadata + channel parameters; `OperationSamplesColumn` = messages + reply) in both compact (stacked) and reference (three-panel) display modes. Each card carries a **channel chip** that links to the channel definition: clicking it flips to the channel-first view and scrolls to that channel (`onViewChannel` + the post-switch effect). An operation whose channel is unresolved renders with an "Unresolved channel reference" marker instead of a dead link.
+
+Shared, single-source per-operation pieces (so the two spines can't diverge): `OperationHeader` (action badge + x-badges + the operationId as an `<h3>` heading + title + summary), `ChannelParameters`, `OperationMessages` (the multi-message selector), and `MessageView` (one message: contentType + payload + correlationId + headers + bindings — reference mode previously dropped correlationId/headers by rendering `MessagePayload` directly). An `ActionLegend` renders once above the content explaining whose perspective the action badges are from (2.x client vs 3.x application), since publish/subscribe vs send/receive is the single biggest source of AsyncAPI confusion.
 
 ---
 
