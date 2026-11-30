@@ -19,8 +19,9 @@ beforeAll(() => {
 afterEach(cleanup)
 
 describe('AsyncApiSpec unassigned operations (invalid documents)', () => {
-  // An operation pointing at a channel that does not exist must surface under
-  // the "Unassigned operations" group with a visible notice, never vanish.
+  // An operation pointing at a channel that does not exist must surface (3.x
+  // defaults to the operation-first view) with a visible notice + an "unresolved
+  // channel" marker on its card, never vanish.
   it('surfaces an operation referencing a missing channel with a notice', async () => {
     const spec = {
       asyncapi: '3.0.0',
@@ -34,13 +35,13 @@ describe('AsyncApiSpec unassigned operations (invalid documents)', () => {
     }
     render(<AsyncApiSpec spec={spec} theme={{ base: 'light' }} defaultExpandOperations />)
 
-    // The synthetic "Unassigned operations" group is present (card header), the
-    // group reports its operation count, and an always-visible notice explains
-    // the unresolved reference — the operation is surfaced, not silently dropped.
-    expect((await screen.findAllByText('Unassigned operations')).length).toBeGreaterThan(0)
+    // The operation renders as its own card with an "unresolved channel" marker
+    // (the card body mounts lazily, so await it), and an always-visible notice
+    // explains the unresolved reference — the operation is surfaced, not dropped.
+    expect((await screen.findAllByText(/unresolved channel reference/i)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('ghost')).length).toBeGreaterThan(0)
     expect(document.body.textContent).toMatch(/undefined channel/i)
     expect(document.body.textContent).toMatch(/unresolved reference/i)
-    expect(screen.getByText('1 operation')).toBeInTheDocument()
   })
 
   // The zero-channels case: a document that defines NO channels at all but has
@@ -55,12 +56,10 @@ describe('AsyncApiSpec unassigned operations (invalid documents)', () => {
     }
     render(<AsyncApiSpec spec={spec} theme={{ base: 'light' }} defaultExpandOperations />)
 
-    // Even with zero channels, the operation surfaces under the Unassigned group
-    // with the explanatory notice — and the misleading "No channels" empty state
-    // must NOT be the only thing shown.
-    expect((await screen.findAllByText('Unassigned operations')).length).toBeGreaterThan(0)
+    // Even with zero channels, the operation surfaces (operation-first view) with
+    // the explanatory notice — and no misleading "No operations" empty state.
+    expect((await screen.findAllByText('ghost')).length).toBeGreaterThan(0)
     expect(document.body.textContent).toMatch(/undefined channel/i)
-    expect(screen.getByText('1 operation')).toBeInTheDocument()
-    expect(screen.queryByText('No channels are defined for this API.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No operations are defined for this API.')).not.toBeInTheDocument()
   })
 })

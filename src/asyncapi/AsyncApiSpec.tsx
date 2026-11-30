@@ -37,10 +37,17 @@ import { AsyncOverview } from './components/AsyncOverview'
 import { ServerList } from './components/ServerList'
 import { ChannelDetail } from './components/ChannelDetail'
 import { ChannelReferenceDetail } from './components/ChannelReferenceDetail'
+import { OperationCard } from './components/OperationCard'
+import { ActionLegend } from './components/ActionLegend'
 import { ComponentsSection } from './components/ComponentsSection'
 import { SecuritySchemesSection } from './components/SecuritySchemesSection'
-import { groupChannelsByTag, hasAnyTags, type TagGroup } from './tag-grouping'
-import type { ParsedAsyncApiSpec } from './types/asyncapi.types'
+import {
+  groupChannelsByTag,
+  groupOperationsByTag,
+  hasAnyTags,
+  hasAnyOperationTags,
+} from './tag-grouping'
+import type { AsyncApiChannel, AsyncApiOperation, ParsedAsyncApiSpec } from './types/asyncapi.types'
 import { TagGroupHeader } from './components/TagGroupHeader'
 
 export function AsyncApiSpec({
@@ -76,9 +83,17 @@ export function AsyncApiSpec({
   const [searchQuery, setSearchQuery] = useState('')
   const [allExpanded, setAllExpanded] = useState(defaultExpandOperations)
   const [expandGeneration, setExpandGeneration] = useState(0)
-  // Sidebar grouping: by channel (default) or by operation. AsyncAPI 3.x treats
-  // operations as first-class, so an operation-first index is offered as a toggle.
-  const [navGrouping, setNavGrouping] = useState<'channel' | 'operation'>('channel')
+  // Content + sidebar grouping: by channel or by operation. AsyncAPI 3.x treats
+  // operations as first-class (they reference channels), so the operation-first
+  // view is the default for 3.x; 2.x (channel-centric) defaults to channel-first.
+  // `null` means "not overridden" — the version default applies until the user
+  // flips the toggle.
+  const [navGroupingOverride, setNavGroupingOverride] = useState<'channel' | 'operation' | null>(null)
+  const specIsV3 = parsedSpec ? parseInt(parsedSpec.specVersion.split('.')[0], 10) >= 3 : false
+  const navGrouping: 'channel' | 'operation' = navGroupingOverride ?? (specIsV3 ? 'operation' : 'channel')
+  // Pending channel to scroll to after switching from operation-first to the
+  // channel view (via an operation card's channel chip).
+  const pendingChannelNav = useRef<string | null>(null)
 
   // When a tag chip is clicked it drives the same search filter, but we also
   // track which tag is active so the filter can be shown as a dismissible
@@ -162,11 +177,19 @@ export function AsyncApiSpec({
     return parsedSpec.channels.filter((ch) =>
       ch.address.toLowerCase().includes(q) ||
       ch.description?.toLowerCase().includes(q) ||
-      ch.operations.some((op) =>
-        op.operationId?.toLowerCase().includes(q) ||
-        op.summary?.toLowerCase().includes(q) ||
-        (op.tags ?? []).some((t) => t.name.toLowerCase().includes(q)),
-      ),
+      ch.operations.some((op) => operationMatchesQuery(op, q)),
+    )
+  }, [parsedSpec, searchQuery])
+
+  // The operation-first spine, filtered by the same search. An operation matches
+  // on its id/title/summary/description, its tags, its channel's address, or any
+  // of its message names/titles.
+  const filteredOperations = useMemo(() => {
+    if (!parsedSpec) return []
+    if (!searchQuery.trim()) return parsedSpec.operations
+    const q = searchQuery.toLowerCase()
+    return parsedSpec.operations.filter(
+      (op) => operationMatchesQuery(op, q) || op.channelAddress?.toLowerCase().includes(q),
     )
   }, [parsedSpec, searchQuery])
 
@@ -176,6 +199,45 @@ export function AsyncApiSpec({
     () => (grouped ? groupChannelsByTag(filteredChannels, parsedSpec?.tags, parsedSpec?.tagGroups) : []),
     [grouped, filteredChannels, parsedSpec],
   )
+
+  // Operation-first grouping, mirroring the channel-first one.
+  const operationGrouped = useMemo(() => hasAnyOperationTags(filteredOperations), [filteredOperations])
+  const operationTagGroups = useMemo(
+    () => (operationGrouped ? groupOperationsByTag(filteredOperations, parsedSpec?.tags, parsedSpec?.tagGroups) : []),
+    [operationGrouped, filteredOperations, parsedSpec],
+  )
+
+  // Resolve an operation's channel (for the operation card's parameters/bindings).
+  const channelByName = useMemo(() => {
+    const map = new Map<string, AsyncApiChannel>()
+    for (const ch of parsedSpec?.channels ?? []) map.set(ch.name, ch)
+    return map
+  }, [parsedSpec])
+
+  // A stable index per operation, used to build unique, consistent DOM ids for
+  // both the operation cards and the sidebar entries that target them.
+  const opIndex = useMemo(() => {
+    const map = new Map<AsyncApiOperation, number>()
+    filteredOperations.forEach((op, i) => map.set(op, i))
+    return map
+  }, [filteredOperations])
+  const operationContentId = useCallback(
+    (groupId: string | null, op: AsyncApiOperation) => `${groupId ? `${groupId}-` : ''}op-${opIndex.get(op) ?? 0}`,
+    [opIndex],
+  )
+  // The nav/scroll-spy anchor for each operation: its first-rendered card (an
+  // operation with multiple tags appears under each group; nav targets the first).
+  const operationNavId = useMemo(() => {
+    const map = new Map<AsyncApiOperation, string>()
+    if (operationGrouped) {
+      for (const group of operationTagGroups) {
+        for (const op of group.operations) if (!map.has(op)) map.set(op, operationContentId(group.id, op))
+      }
+    } else {
+      for (const op of filteredOperations) map.set(op, operationContentId(null, op))
+    }
+    return map
+  }, [operationGrouped, operationTagGroups, filteredOperations, operationContentId])
 
   // The DOM id of each channel's first rendered card. In tag-grouped content a
   // channel can appear under several tag groups; operation-mode nav targets the
@@ -194,13 +256,9 @@ export function AsyncApiSpec({
     return map
   }, [grouped, tagGroups, filteredChannels])
 
-  // The DOM id of an operation block (rendered inside its channel's first card),
-  // plus a lookup from that id back to the channel card so operation-mode nav can
-  // expand the (collapsed) card before scrolling.
-  const operationDomId = useCallback(
-    (channelName: string, idx: number) => `${channelDomId.get(channelName) ?? `channel-${channelName}`}-op-${idx}`,
-    [channelDomId],
-  )
+  // A lookup from a nested operation-block anchor back to its channel card, so a
+  // link targeting an operation inside a (collapsed) channel card can expand the
+  // card before scrolling.
   const opToCard = useMemo(() => {
     const map = new Map<string, string>()
     for (const ch of filteredChannels) {
@@ -221,8 +279,8 @@ export function AsyncApiSpec({
   )
 
   const hasOperations = useMemo(
-    () => filteredChannels.some((ch) => ch.operations.length > 0),
-    [filteredChannels],
+    () => (parsedSpec?.operations.length ?? 0) > 0,
+    [parsedSpec],
   )
 
   // Operations referencing a channel that isn't defined (including documents
@@ -258,17 +316,21 @@ export function AsyncApiSpec({
       }
     }
 
-    // Operation-first index: one entry per operation. The id is the operation's
-    // real DOM anchor so scroll-spy can highlight it (finding 2).
-    const operationNavItems = (): NavItem[] =>
-      filteredChannels.flatMap((ch) =>
-        ch.operations.map((op, idx) => ({
-          id: operationDomId(ch.name, idx),
-          label: op.operationId ?? op.summary ?? `${actionLabel(op.action)} ${ch.address}`,
-          badge: actionLabel(op.action),
-          badgeColor: actionColor(op.action),
-        })),
-      )
+    // Operation-first index: one entry per operation, whose id is the operation
+    // card's real DOM anchor so scroll-spy can highlight it.
+    const operationNavItem = (op: AsyncApiOperation): NavItem => ({
+      id: operationNavId.get(op) ?? operationContentId(null, op),
+      label: op.operationId ?? op.title ?? op.summary ?? `${actionLabel(op.action)} ${op.channelAddress ?? ''}`.trim(),
+      badge: actionLabel(op.action),
+      badgeColor: actionColor(op.action),
+    })
+
+    const operationTagGroupNavItem = (group: typeof operationTagGroups[number]): NavItem => ({
+      id: `optaggroup-${group.id}`,
+      label: group.label,
+      badge: String(group.operations.length),
+      children: group.operations.map(operationNavItem),
+    })
 
     const tagGroupNavItem = (group: typeof tagGroups[number]): NavItem => ({
       id: `taggroup-${group.id}`,
@@ -277,10 +339,12 @@ export function AsyncApiSpec({
       children: group.channels.map((ch) => channelNavItem(ch, `${group.id}-`)),
     })
 
-    // Channel mode: flat tags, or — when x-tagGroups is present — tag groups
-    // nested under their x-tagGroup, matching OpenApiSpec (finding 7).
+    // Channel/operation mode: flat tags, or — when x-tagGroups is present — tag
+    // groups nested under their x-tagGroup, matching OpenApiSpec.
     const channelChildren: NavItem[] = navGrouping === 'operation'
-      ? operationNavItems()
+      ? operationGrouped
+        ? nestByTagGroups(operationTagGroups, parsedSpec.tagGroups, operationTagGroupNavItem)
+        : filteredOperations.map(operationNavItem)
       : grouped
         ? nestByTagGroups(tagGroups, parsedSpec.tagGroups, tagGroupNavItem)
         : filteredChannels.map((ch) => channelNavItem(ch, ''))
@@ -335,19 +399,15 @@ export function AsyncApiSpec({
     }
 
     return items
-  }, [parsedSpec, grouped, tagGroups, filteredChannels, navGrouping, operationDomId, searchQuery])
+  }, [parsedSpec, grouped, tagGroups, filteredChannels, navGrouping, operationGrouped, operationTagGroups, filteredOperations, operationNavId, operationContentId, searchQuery])
 
   const { navigateTo } = useHashScroll(filteredChannels.length)
 
   const handleNavSelect = useCallback((id: string) => {
-    // Operation-mode items point at an operation block inside a (collapsed)
-    // channel card; expand the card first, then scroll to the operation.
+    // Expand the target card before scrolling: a nested operation anchor expands
+    // its parent channel card; an operation/channel card id expands itself.
     const cardId = opToCard.get(id)
-    if (cardId) {
-      requestExpand(cardId)
-      navigateTo(id)
-      return
-    }
+    requestExpand(cardId ?? id)
     navigateTo(id)
   }, [navigateTo, opToCard])
 
@@ -359,6 +419,21 @@ export function AsyncApiSpec({
     const domId = channelDomId.get(channelName)
     if (domId) navigateTo(domId)
   }, [channelDomId, navigateTo])
+
+  // An operation card's channel chip switches to the channel-first view and
+  // scrolls to that channel's card once it renders (the channel card only exists
+  // in channel mode, so the scroll is deferred to the post-switch effect below).
+  const onViewChannel = useCallback((channelName: string) => {
+    setNavGroupingOverride('channel')
+    pendingChannelNav.current = channelName
+  }, [])
+  useEffect(() => {
+    if (navGrouping !== 'channel' || !pendingChannelNav.current) return
+    const name = pendingChannelNav.current
+    pendingChannelNav.current = null
+    const domId = channelDomId.get(name)
+    if (domId) navigateTo(domId)
+  }, [navGrouping, channelDomId, navigateTo])
 
   // Highlight the sidebar entry for the channel/section currently in view.
   const navSectionIds = useMemo(() => flattenNavItemIds(navItems), [navItems])
@@ -432,7 +507,7 @@ export function AsyncApiSpec({
               className={cx(groupToggleButtonStyle, navGrouping === 'channel' && groupToggleActiveStyle)}
               aria-pressed={navGrouping === 'channel'}
               aria-label="Group by channel"
-              onClick={() => setNavGrouping('channel')}
+              onClick={() => setNavGroupingOverride('channel')}
             >
               Channel
             </button>
@@ -441,7 +516,7 @@ export function AsyncApiSpec({
               className={cx(groupToggleButtonStyle, navGrouping === 'operation' && groupToggleActiveStyle)}
               aria-pressed={navGrouping === 'operation'}
               aria-label="Group by operation"
-              onClick={() => setNavGrouping('operation')}
+              onClick={() => setNavGroupingOverride('operation')}
             >
               Operation
             </button>
@@ -483,7 +558,7 @@ export function AsyncApiSpec({
               >
                 <SpecToolbar
                   overview={<AsyncOverview spec={parsedSpec} />}
-                  expandLabel="channels"
+                  expandLabel={navGrouping === 'operation' ? 'operations' : 'channels'}
                   allExpanded={allExpanded}
                   onToggleExpand={handleToggleExpand}
                   downloadLink={resolvedDownloadLink}
@@ -495,14 +570,62 @@ export function AsyncApiSpec({
 
                 <div id="channels">
                   <h2 className={css({ margin: '0 0 1rem', fontSize: 'var(--omnispec-h2-font-size)', fontWeight: 'var(--omnispec-h2-font-weight)', color: 'var(--omnispec-h2-color)' })}>
-                    Channels
+                    {navGrouping === 'operation' ? 'Operations' : 'Channels'}
                   </h2>
+                  {hasOperations && <ActionLegend specVersion={parsedSpec.specVersion} />}
                   {unassignedOpCount > 0 && (
                     <p className={unassignedNoticeStyle} role="alert">
-                      {`Unresolved reference: ${unassignedOpCount} ${unassignedOpCount === 1 ? 'operation references' : 'operations reference'} an undefined channel. ${unassignedOpCount === 1 ? 'It is' : 'They are'} listed under "Unassigned operations" below rather than dropped.`}
+                      {`Unresolved reference: ${unassignedOpCount} ${unassignedOpCount === 1 ? 'operation references' : 'operations reference'} an undefined channel. ${unassignedOpCount === 1 ? 'It is' : 'They are'} kept (marked "unresolved channel") rather than dropped.`}
                     </p>
                   )}
-                  {filteredChannels.length === 0 ? (
+                  {navGrouping === 'operation' ? (
+                    filteredOperations.length === 0 ? (
+                      <p className={emptyStateStyle}>
+                        {parsedSpec.operations.length === 0
+                          ? 'No operations are defined for this API.'
+                          : 'No operations match your filter.'}
+                      </p>
+                    ) : operationGrouped ? (
+                      operationTagGroups.map((group) => (
+                        <section key={group.id} id={`optaggroup-${group.id}`} className={tagSectionStyle}>
+                          <TagGroupHeader group={group} count={group.operations.length} />
+                          {group.operations.map((op) => (
+                            <OperationCard
+                              key={operationContentId(group.id, op)}
+                              id={operationContentId(group.id, op)}
+                              operation={op}
+                              channel={op.channelName ? channelByName.get(op.channelName) : undefined}
+                              displayMode={resolvedDisplayMode}
+                              expandAll={allExpanded}
+                              expandGeneration={expandGeneration}
+                              onTagClick={handleTagFilter}
+                              activeTag={activeTagFilter}
+                              channelHref={channelHref}
+                              onChannelNavigate={onChannelNavigate}
+                              onViewChannel={onViewChannel}
+                            />
+                          ))}
+                        </section>
+                      ))
+                    ) : (
+                      filteredOperations.map((op) => (
+                        <OperationCard
+                          key={operationContentId(null, op)}
+                          id={operationContentId(null, op)}
+                          operation={op}
+                          channel={op.channelName ? channelByName.get(op.channelName) : undefined}
+                          displayMode={resolvedDisplayMode}
+                          expandAll={allExpanded}
+                          expandGeneration={expandGeneration}
+                          onTagClick={handleTagFilter}
+                          activeTag={activeTagFilter}
+                          channelHref={channelHref}
+                          onChannelNavigate={onChannelNavigate}
+                          onViewChannel={onViewChannel}
+                        />
+                      ))
+                    )
+                  ) : filteredChannels.length === 0 ? (
                     <p className={emptyStateStyle}>
                       {parsedSpec.channels.length === 0
                         ? 'No channels are defined for this API.'
@@ -511,7 +634,7 @@ export function AsyncApiSpec({
                   ) : grouped ? (
                     tagGroups.map((group) => (
                       <section key={group.id} id={`taggroup-${group.id}`} className={tagSectionStyle}>
-                        <TagGroupHeader group={group} />
+                        <TagGroupHeader group={group} count={group.channels.length} />
                         {group.channels.map((channel) => (
                           <ChannelCard
                             key={`${group.id}-${channel.name}`}
@@ -605,6 +728,24 @@ function ChannelCard({
 // default `omnispec-tag`) so it can be shared or bookmarked without colliding
 // with a host page's own `?tag=` (common in Drupal and other CMS hosts).
 
+/**
+ * Whether an operation matches a (lowercased) search query — on its id, title,
+ * summary, description, tags, or any of its message names/titles. Shared by the
+ * channel-first and operation-first filters so both search the same fields.
+ */
+function operationMatchesQuery(op: AsyncApiOperation, q: string): boolean {
+  return (
+    op.operationId?.toLowerCase().includes(q) === true ||
+    op.title?.toLowerCase().includes(q) === true ||
+    op.summary?.toLowerCase().includes(q) === true ||
+    op.description?.toLowerCase().includes(q) === true ||
+    (op.tags ?? []).some((t) => t.name.toLowerCase().includes(q)) ||
+    (op.messages ?? []).some(
+      (m) => m.name?.toLowerCase().includes(q) === true || m.title?.toLowerCase().includes(q) === true,
+    )
+  )
+}
+
 /** Read the active-tag filter from the URL query string, SSR-safe. */
 function readTagParam(param: string): string | null {
   if (typeof window === 'undefined') return null
@@ -632,22 +773,22 @@ function writeTagParam(param: string, tag: string | null): void {
  * Tag groups not referenced by any x-tagGroup (and the Untagged bucket) are
  * appended at the top level so nothing is hidden.
  */
-function nestByTagGroups(
-  groups: TagGroup[],
+function nestByTagGroups<T extends { tag?: { name: string } }>(
+  groups: T[],
   xTagGroups: ParsedAsyncApiSpec['tagGroups'],
-  toNav: (group: TagGroup) => NavItem,
+  toNav: (group: T) => NavItem,
 ): NavItem[] {
   if (!xTagGroups?.length) return groups.map(toNav)
 
-  const byTagName = new Map<string, TagGroup>()
+  const byTagName = new Map<string, T>()
   for (const g of groups) if (g.tag?.name) byTagName.set(g.tag.name, g)
 
-  const used = new Set<TagGroup>()
+  const used = new Set<T>()
   const grouped: NavItem[] = xTagGroups
     .map((xg) => {
       const children = xg.tags
         .map((t) => byTagName.get(t))
-        .filter((g): g is TagGroup => !!g)
+        .filter((g): g is T => !!g)
       children.forEach((g) => used.add(g))
       return {
         id: `xtaggroup-${xg.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'group'}`,
