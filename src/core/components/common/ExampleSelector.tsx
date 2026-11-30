@@ -101,4 +101,7 @@ const selectStyle = css({
   color: 'var(--omnispec-fg-primary)',
   fontSize: 'var(--omnispec-font-size-sm)',
   fontFamily: 'var(--omnispec-font-mono)',
+  // A long example name must not overflow a narrow (mobile) viewport.
+  maxWidth: '100%',
+  minWidth: 0,
 })

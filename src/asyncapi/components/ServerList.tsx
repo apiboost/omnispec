@@ -53,9 +53,9 @@ const tabStyle = css({
 
 const tabActiveStyle = css({
   backgroundColor: 'var(--omnispec-color-primary)',
-  color: '#ffffff',
+  color: 'var(--omnispec-color-primary-text)',
   '&:hover': {
-    color: '#ffffff',
+    color: 'var(--omnispec-color-primary-text)',
   },
 })
 

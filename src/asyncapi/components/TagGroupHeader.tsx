@@ -11,18 +11,20 @@
 import { css } from '@core/styles/css'
 import { MarkdownRenderer } from '@core/components/MarkdownRenderer'
 import { ExternalDocsLink } from '@asyncapi/components/ExternalDocsLink'
-import type { TagGroup } from '../tag-grouping'
+import type { TagMeta } from '../tag-grouping'
 
 /**
- * Header shown above a tag group's channels: the tag label, a channel count, the
- * tag description, and its externalDocs link.
+ * Header shown above a tag group's items: the tag label, an item count, the tag
+ * description, and its externalDocs link. The `count` is passed in so the same
+ * header serves both the channel-first groups (channel count) and the
+ * operation-first groups (operation count).
  */
-export function TagGroupHeader({ group }: { group: TagGroup }) {
+export function TagGroupHeader({ group, count }: { group: { tag?: TagMeta; label: string }; count: number }) {
   return (
     <div className={headerStyle}>
       <h3 className={titleStyle}>
         {group.label}
-        <span className={countStyle}>{group.channels.length}</span>
+        <span className={countStyle}>{count}</span>
       </h3>
       {group.tag?.description && (
         <div className={descStyle}>

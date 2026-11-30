@@ -45,4 +45,18 @@ describe('TagChips', () => {
     const { container } = render(<TagChips tags={[]} />)
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('gives the active chip aria-pressed and a visually distinct class', () => {
+    render(
+      <TagChips tags={[{ name: 'orders' }, { name: 'alerts' }]} onTagClick={() => {}} activeTag="orders" />,
+    )
+    const active = screen.getByRole('button', { name: 'orders' })
+    const inactive = screen.getByRole('button', { name: 'alerts' })
+    // Screen readers get the pressed state...
+    expect(active).toHaveAttribute('aria-pressed', 'true')
+    expect(inactive).toHaveAttribute('aria-pressed', 'false')
+    // ...and sighted users get a visual one: the active chip carries an extra
+    // class the inactive chip does not (so it can't look identical).
+    expect(active.className).not.toEqual(inactive.className)
+  })
 })

@@ -48,7 +48,7 @@ You do not configure any of this — load a 2.x or 3.x document and the renderer
 
 Each channel renders as a card showing its address, description, parameters (with type, `format`, `enum`, and constraints), protocol bindings, tags, and `externalDocs`. The card header lists **every distinct action** the channel carries — a channel with both a publish and a subscribe operation shows `PUB / SUB`, not just one.
 
-Each operation shows its action badge, `operationId` and `title`, summary and description, tags, `externalDocs`, security requirements, message(s), and bindings. In **3.x**, an operation that references a channel which isn't defined is surfaced under an "Unassigned operations" group with a notice rather than silently dropped.
+Each operation shows its action badge, `operationId` and `title`, summary and description, tags, `externalDocs`, security requirements, message(s), and bindings. A short **legend** above the list explains whose point of view the action badges are written from — 2.x `publish`/`subscribe` are from the client's perspective, 3.x `send`/`receive` from the application's own — since that is the single biggest source of AsyncAPI confusion. In **3.x**, an operation that references a channel which isn't defined is still surfaced — marked "Unresolved channel reference" with an always-visible notice — rather than silently dropped.
 
 ## Message payloads
 
@@ -75,7 +75,7 @@ When any channel is tagged, both the sidebar and the main content group channels
 
 - **Tag groups** render with the tag's description and `externalDocs` in the group header; a channel with multiple tags appears under each. Untagged channels fall into an **"Untagged"** bucket.
 - The **`x-tagGroups`** vendor extension nests tag groups under a parent group in the sidebar (matching the OpenAPI renderer).
-- A **"Group by: Channel | Operation"** toggle offers the operation-first index that 3.x users expect; the main content stays channel-centric.
+- A **"Group by: Channel | Operation"** toggle switches **both the sidebar and the main content** between a channel-first and an operation-first layout. The default follows the spec version: **3.x defaults to operation-first** (each operation is a top-level card that links to the channel it acts on), while **2.x defaults to channel-first**; your toggle choice overrides the default. Operations group by their tags in operation-first mode, exactly as channels do in channel-first mode.
 - Tag chips are **filterable** — clicking one filters the list to that tag, with a dismissible "Filtered by tag" indicator. The active tag is reflected in the URL (`?tag=…`), so a filtered view is **shareable and bookmarkable** and is applied on first load.
 
 `externalDocs` renders wherever the spec allows it — document root (under `info` in 3.0), tags, channels (3.x), operations, and messages — each as an accessible "opens in new tab" link.
@@ -95,7 +95,7 @@ AsyncAPI honors the global `displayMode` just like OpenAPI:
 ```
 
 - **`compact`** (default) — single-column channel/operation cards.
-- **`reference`** — a three-panel layout; the main column shows the operation detail and the right **Samples** column shows the message payload schema and example.
+- **`reference`** — a three-panel layout; the main column shows the operation detail and the right **Samples** column shows the full message (payload schema, example, `correlationId`, and headers). Works in both the channel-first and operation-first layouts.
 
 AsyncAPI protocols (MQTT, Kafka, …) can't be exercised from a browser, so AsyncAPI operations have **no interactive Try-It**. Compact mode shows no Try-It panel at all; in reference mode the **Try It** tab shows the note *"Interactive testing is not available for AsyncAPI protocols."* See [Configuration](./configuration.md#display-mode) for display and navigation modes.
 

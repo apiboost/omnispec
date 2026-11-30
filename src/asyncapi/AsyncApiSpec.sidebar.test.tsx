@@ -71,7 +71,11 @@ describe('AsyncApiSpec sidebar action-badge dedupe', () => {
     render(<AsyncApiSpec spec={dupeSpec} theme={{ base: 'light' }} />)
     const nav = await screen.findByRole('navigation', { name: 'API navigation' })
 
-    // The badge should be a single "RECEIVE", not "RECEIVE/RECEIVE".
+    // The channel-badge dedupe is a channel-nav behavior; 3.x defaults to the
+    // operation-first view, so switch to Group by channel first.
+    fireEvent.click(screen.getByRole('button', { name: /group by channel/i }))
+
+    // The channel's badge should be a single "RECEIVE", not "RECEIVE/RECEIVE".
     expect(within(nav).queryByText(/RECEIVE\/RECEIVE/i)).toBeNull()
     expect(within(nav).getByText('RECEIVE')).toBeInTheDocument()
   })

@@ -15,13 +15,14 @@ import { MarkdownRenderer } from '@core/components/MarkdownRenderer'
 import { MethodBar } from '@core/components/common/MethodBar'
 import { ExpandableCard } from '@core/components/common/ExpandableCard'
 import { ReferenceLayout } from '@core/components/Reference/ReferenceLayout'
-import { buildConstraints } from '@core/components/SchemaViewer/schema-utils'
-import { SchemaBadge } from '@core/components/SchemaViewer/SchemaPrimitives'
 import { BindingsSection } from './BindingsSection'
 import { SecurityRequirementBadges } from './SecurityRequirementBadges'
 import { ExternalDocsLink } from '@asyncapi/components/ExternalDocsLink'
-import { MessagePayload } from './MessagePayload'
-import { actionLabels, actionColors, channelActionBadge } from '@asyncapi/components/channel-actions'
+import { TagChips } from '@asyncapi/components/TagChips'
+import { MessageView } from './MessageView'
+import { OperationHeader } from './OperationHeader'
+import { ChannelParameters } from './ChannelParameters'
+import { channelActionBadge } from '@asyncapi/components/channel-actions'
 import { ReplyMeta } from '@asyncapi/components/ReplyMeta'
 
 interface ChannelReferenceDetailProps {
@@ -64,7 +65,7 @@ export function ChannelReferenceDetail({ channel, id, expandAll, expandGeneratio
       expandAll={expandAll}
       expandGeneration={expandGeneration}
     >
-      <MethodBar label={headerBadge.label} path={channel.address} color={headerBadge.color} />
+      <MethodBar label={headerBadge.label} path={channel.address} color={headerBadge.color} textColor={headerBadge.textColor} />
 
       {channel.description && (
         <div className={channelMetaStyle}>
@@ -112,9 +113,10 @@ export function ChannelReferenceDetail({ channel, id, expandAll, expandGeneratio
 /**
  * Left "schema" column: the operation's metadata + channel parameters. Mirrors
  * the compact ChannelDetail body minus the inline message payload (which moves
- * to the samples column in reference mode).
+ * to the samples column in reference mode). Exported so the operation-first
+ * `OperationCard` can reuse it as its schema column.
  */
-function OperationSchemaColumn({
+export function OperationSchemaColumn({
   channel,
   operation,
   onTagClick,
@@ -127,38 +129,10 @@ function OperationSchemaColumn({
 }) {
   return (
     <div>
-      <div className={opHeaderStyle}>
-        <span
-          className={cx(actionBadgeBase, css({
-            backgroundColor: actionColors[operation.action] ?? 'var(--omnispec-fg-muted)',
-          }))}
-        >
-          {actionLabels[operation.action] ?? operation.action.toUpperCase()}
-        </span>
-        {operation.operationId && <span className={opIdStyle}>{operation.operationId}</span>}
-        {operation.title && <span className={opTitleStyle}>{operation.title}</span>}
-        {operation.summary && <span className={opSummaryStyle}>{operation.summary}</span>}
-      </div>
+      <OperationHeader operation={operation} />
 
       {operation.tags && operation.tags.length > 0 && (
-        <div className={tagChipsStyle}>
-          {operation.tags.map((tag) =>
-            onTagClick ? (
-              <button
-                key={tag.name}
-                type="button"
-                className={tagChipButtonStyle}
-                title={tag.description}
-                aria-pressed={tag.name === activeTag}
-                onClick={() => onTagClick(tag.name)}
-              >
-                {tag.name}
-              </button>
-            ) : (
-              <span key={tag.name} className={tagChipStyle} title={tag.description}>{tag.name}</span>
-            ),
-          )}
-        </div>
+        <TagChips tags={operation.tags} onTagClick={onTagClick} activeTag={activeTag} />
       )}
 
       {operation.description && (
@@ -176,40 +150,7 @@ function OperationSchemaColumn({
         </div>
       )}
 
-      {channel.parameters && Object.keys(channel.parameters).length > 0 && (
-        <div className={sectionStyle}>
-          <h4 className={sectionTitleStyle}>Parameters</h4>
-          <div className={paramListStyle}>
-            {Object.entries(channel.parameters).map(([name, param]) => {
-              const schema = (param.schema ?? {}) as Record<string, unknown>
-              const paramType = schema.type as string | undefined
-              const paramFormat = schema.format as string | undefined
-              const paramEnum = schema.enum as unknown[] | undefined
-              const constraintBadges = buildConstraints(schema)
-              return (
-                <div key={name} className={paramRowStyle}>
-                  <div className={paramHeaderStyle}>
-                    <span className={paramNameStyle}>{name}</span>
-                    {paramType && <pre className={typeBadgeStyle}>{paramType}</pre>}
-                  </div>
-                  {(paramFormat || constraintBadges.length > 0 || (paramEnum && paramEnum.length > 0)) && (
-                    <div className={paramConstraintsStyle}>
-                      {paramFormat && <SchemaBadge variant="constraint">{paramFormat}</SchemaBadge>}
-                      {constraintBadges.map((c) => (
-                        <SchemaBadge key={c} variant="constraint">{c}</SchemaBadge>
-                      ))}
-                      {paramEnum && paramEnum.length > 0 && (
-                        <SchemaBadge variant="enum">enum: {paramEnum.map(String).join(' | ')}</SchemaBadge>
-                      )}
-                    </div>
-                  )}
-                  {param.description && <p className={paramDescStyle}>{param.description}</p>}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      <ChannelParameters parameters={channel.parameters} />
 
       <SecurityRequirementBadges requirements={operation.securityRequirements ?? []} />
 
@@ -220,11 +161,12 @@ function OperationSchemaColumn({
 }
 
 /**
- * Right "samples" column: the message payload schema + example for each message
- * the operation carries (plus any reply messages). Composes the read-only
- * `MessagePayload`, the same renderer compact mode uses inline.
+ * Right "samples" column: the full message (payload schema + example,
+ * correlationId, headers) for each message the operation carries, plus any reply
+ * messages — via the shared `MessageView`. Exported so the operation-first
+ * `OperationCard` can reuse it as its samples column.
  */
-function OperationSamplesColumn({ operation, idx, channelHref, onChannelNavigate }: { operation: AsyncApiOperation; idx: number; channelHref?: (channelName: string) => string | undefined; onChannelNavigate?: (channelName: string) => void }) {
+export function OperationSamplesColumn({ operation, idx, channelHref, onChannelNavigate }: { operation: AsyncApiOperation; idx: number | string; channelHref?: (channelName: string) => string | undefined; onChannelNavigate?: (channelName: string) => void }) {
   const messages = operation.messages ?? []
   const reply = operation.reply
   // Reply metadata (channel/address) is shown even when the reply carries no
@@ -239,16 +181,7 @@ function OperationSamplesColumn({ operation, idx, channelHref, onChannelNavigate
   return (
     <div className={samplesColumnStyle}>
       {messages.map((message, i) => (
-        <div key={i}>
-          <h4 className={sectionTitleStyle}>
-            Message
-            {(message.title ?? message.name) && (
-              <span className={messageTitleStyle}> — {message.title ?? message.name}</span>
-            )}
-          </h4>
-          {message.contentType && <code className={contentTypeStyle}>{message.contentType}</code>}
-          <MessagePayload message={message} idx={`${idx}-msg-${i}`} />
-        </div>
+        <MessageView key={i} message={message} idx={`${idx}-msg-${i}`} />
       ))}
 
       {hasReply && reply && (
@@ -256,7 +189,7 @@ function OperationSamplesColumn({ operation, idx, channelHref, onChannelNavigate
           <h4 className={sectionTitleStyle}>Reply</h4>
           <ReplyMeta reply={reply} channelHref={channelHref} onChannelNavigate={onChannelNavigate} />
           {reply.messages.map((message, i) => (
-            <MessagePayload key={i} message={message} idx={`${idx}-reply-${i}`} />
+            <MessageView key={i} message={message} idx={`${idx}-reply-${i}`} />
           ))}
         </div>
       )}
@@ -316,140 +249,7 @@ const sectionTitleStyle = css({
   letterSpacing: '0.02em',
 })
 
-const paramListStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-})
-
-const paramRowStyle = css({
-  padding: '0.75rem 0',
-})
-
-const paramHeaderStyle = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '0.5rem',
-  flexWrap: 'wrap',
-})
-
-const paramNameStyle = css({
-  fontSize: 'var(--omnispec-font-size-sm)',
-  fontWeight: 700,
-  backgroundColor: 'transparent',
-  padding: 0,
-})
-
-const typeBadgeStyle = css({
-  fontSize: 'var(--omnispec-font-size-xs)',
-  fontWeight: 400,
-})
-
-const paramDescStyle = css({
-  margin: '0.25rem 0 0',
-  fontSize: 'var(--omnispec-font-size-base)',
-  color: 'var(--omnispec-fg-secondary)',
-  lineHeight: 1.5,
-})
-
-const paramConstraintsStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '0.375rem',
-  marginTop: '0.375rem',
-})
-
-const opHeaderStyle = css({
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '0.25rem 0.5rem',
-  minWidth: 0,
-  marginBottom: '0.5rem',
-})
-
-const actionBadgeBase = css({
-  display: 'inline-block',
-  padding: '0.125rem 0.375rem',
-  borderRadius: '0.1875rem',
-  fontSize: '0.5625rem',
-  fontWeight: 700,
-  fontFamily: 'var(--omnispec-font-mono)',
-  color: '#ffffff',
-  letterSpacing: '0.0313rem',
-})
-
-const opIdStyle = css({
-  fontSize: 'var(--omnispec-font-size-sm)',
-  fontWeight: 700,
-  backgroundColor: 'transparent',
-  padding: 0,
-  overflowWrap: 'anywhere',
-})
-
-const opTitleStyle = css({
-  fontSize: 'var(--omnispec-font-size-sm)',
-  fontWeight: 600,
-  color: 'var(--omnispec-fg-primary)',
-  overflowWrap: 'anywhere',
-})
-
-// The summary stacks onto its own full-width line (and its text can break) so a
-// narrow reference column — e.g. at 1024px with the sidebar open — wraps instead
-// of spilling the operation detail into the Samples column.
-const opSummaryStyle = css({
-  flexBasis: '100%',
-  minWidth: 0,
-  fontSize: 'var(--omnispec-font-size-sm)',
-  color: 'var(--omnispec-fg-secondary)',
-  overflowWrap: 'anywhere',
-})
-
-const messageTitleStyle = css({
-  fontWeight: 400,
-  color: 'var(--omnispec-fg-primary)',
-})
-
-const contentTypeStyle = css({
-  fontFamily: 'var(--omnispec-font-mono)',
-  fontSize: 'var(--omnispec-font-size-xs)',
-  color: 'var(--omnispec-fg-muted)',
-  display: 'block',
-  marginBottom: '0.5rem',
-  backgroundColor: 'transparent',
-  padding: 0,
-})
-
 const replyStyle = css({
   paddingLeft: '0.75rem',
   borderLeft: '0.125rem solid var(--omnispec-border-color)',
-})
-
-const tagChipsStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '0.25rem',
-  marginBottom: '0.5rem',
-})
-
-const tagChipStyle = css({
-  fontSize: 'var(--omnispec-font-size-xxs)',
-  fontFamily: 'var(--omnispec-font-mono)',
-  color: 'var(--omnispec-fg-secondary)',
-  backgroundColor: 'var(--omnispec-bg-tertiary)',
-  padding: '1px 0.5rem',
-  borderRadius: '0.625rem',
-})
-
-const tagChipButtonStyle = css({
-  fontSize: 'var(--omnispec-font-size-xxs)',
-  fontFamily: 'var(--omnispec-font-mono)',
-  color: 'var(--omnispec-fg-secondary)',
-  backgroundColor: 'var(--omnispec-bg-tertiary)',
-  padding: '1px 0.5rem',
-  borderRadius: '0.625rem',
-  border: 'none',
-  cursor: 'pointer',
-  '&:hover': {
-    color: 'var(--omnispec-fg-primary)',
-  },
 })
