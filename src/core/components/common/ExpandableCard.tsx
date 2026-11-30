@@ -16,6 +16,7 @@ import { Icon } from './Icon'
 import { useConfig } from '@core/context/ConfigContext'
 import { useExpandAll } from '@core/context/ExpandContext'
 import { onExpandRequest } from '@core/hooks/useHashScroll'
+import { readableTextColor } from '@core/utils/badge-contrast'
 
 export interface ExpandableCardBadge {
   name: string
@@ -123,11 +124,11 @@ export const ExpandableCard = memo(function ExpandableCard({
           <Icon name="chevron-right" size="0.75rem" />
         </span>
         {badges?.filter((b) => b.position === 'before').map((b) => (
-          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)', color: b.color ? '#fff' : 'var(--omnispec-fg-secondary)' }}>{b.name}</span>
+          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)', color: b.color ? readableTextColor(b.color) : 'var(--omnispec-fg-secondary)' }}>{b.name}</span>
         ))}
         <span className={titleStyle}>{withPathBreaks(title)}</span>
         {badges?.filter((b) => b.position !== 'before').map((b) => (
-          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)', color: b.color ? '#fff' : 'var(--omnispec-fg-secondary)' }}>{b.name}</span>
+          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)', color: b.color ? readableTextColor(b.color) : 'var(--omnispec-fg-secondary)' }}>{b.name}</span>
         ))}
         {deprecated && (
           <span className={deprecatedBadgeStyle}>Deprecated</span>

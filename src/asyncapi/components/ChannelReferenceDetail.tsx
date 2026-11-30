@@ -65,7 +65,7 @@ export function ChannelReferenceDetail({ channel, id, expandAll, expandGeneratio
       expandAll={expandAll}
       expandGeneration={expandGeneration}
     >
-      <MethodBar label={headerBadge.label} path={channel.address} color={headerBadge.color} />
+      <MethodBar label={headerBadge.label} path={channel.address} color={headerBadge.color} textColor={headerBadge.textColor} />
 
       {channel.description && (
         <div className={channelMetaStyle}>

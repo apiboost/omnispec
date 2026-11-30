@@ -10,7 +10,8 @@
 
 import { css, cx } from '@core/styles/css'
 import type { AsyncApiOperation } from '@asyncapi/types/asyncapi.types'
-import { actionLabels, actionColors } from '@asyncapi/components/channel-actions'
+import { actionLabels, actionColors, actionTextColors } from '@asyncapi/components/channel-actions'
+import { readableTextColor } from '@core/utils/badge-contrast'
 
 /**
  * The shared operation header: the action badge (SEND/RECV/PUB/SUB), any
@@ -32,19 +33,20 @@ export function OperationHeader({ operation }: { operation: AsyncApiOperation })
         <span
           className={cx(actionBadgeBase, css({
             backgroundColor: actionColors[operation.action] ?? 'var(--omnispec-fg-muted)',
+            color: actionTextColors[operation.action] ?? 'var(--omnispec-color-accent-text)',
           }))}
         >
           {actionLabels[operation.action] ?? operation.action.toUpperCase()}
         </span>
         {badges.filter((b) => b.position === 'before').map((b) => (
-          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)' }}>{b.name}</span>
+          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)', color: b.color ? readableTextColor(b.color) : 'var(--omnispec-fg-secondary)' }}>{b.name}</span>
         ))}
         {headingText && <h3 className={opHeadingStyle}>{headingText}</h3>}
         {operation.operationId && operation.title && (
           <span className={opTitleStyle}>{operation.title}</span>
         )}
         {badges.filter((b) => b.position !== 'before').map((b) => (
-          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)' }}>{b.name}</span>
+          <span key={b.name} className={xBadgeStyle} style={{ backgroundColor: b.color ?? 'var(--omnispec-bg-tertiary)', color: b.color ? readableTextColor(b.color) : 'var(--omnispec-fg-secondary)' }}>{b.name}</span>
         ))}
       </span>
       {/* Summary stacks under the name line (flexBasis 100%) so it isn't crushed
@@ -71,6 +73,8 @@ const opNameLineStyle = css({
   gap: '0.5rem',
 })
 
+// The badge colour (text + background) is applied inline per action/x-badge so
+// it pairs with the themeable background; this base holds only layout.
 const actionBadgeBase = css({
   display: 'inline-block',
   padding: '0.125rem 0.375rem',
@@ -78,7 +82,6 @@ const actionBadgeBase = css({
   fontSize: '0.5625rem',
   fontWeight: 700,
   fontFamily: 'var(--omnispec-font-mono)',
-  color: '#ffffff',
   letterSpacing: '0.0313rem',
 })
 
@@ -89,7 +92,6 @@ const xBadgeStyle = css({
   fontSize: '0.5625rem',
   fontWeight: 700,
   fontFamily: 'var(--omnispec-font-mono)',
-  color: '#ffffff',
   letterSpacing: '0.0313rem',
 })
 

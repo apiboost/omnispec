@@ -9,6 +9,7 @@
  */
 
 import { css, cx } from '../../core/styles/css'
+import { readableTextColor } from '@core/utils/badge-contrast'
 
 interface ProtocolBadgeProps {
   protocol: string
@@ -41,7 +42,6 @@ const badgeBase = css({
   fontSize: '0.625rem',
   fontWeight: 700,
   fontFamily: 'var(--omnispec-font-mono)',
-  color: '#ffffff',
   letterSpacing: '0.0313rem',
 })
 
@@ -54,7 +54,7 @@ export function ProtocolBadge({ protocol, version }: ProtocolBadgeProps) {
   const color = protocolColors[protocol.toLowerCase()] ?? 'var(--omnispec-fg-muted)'
 
   return (
-    <span className={cx(badgeBase, css({ backgroundColor: color }))}>
+    <span className={cx(badgeBase, css({ backgroundColor: color, color: readableTextColor(color) }))}>
       {protocol.toUpperCase()}
       {version && <span className={versionStyle}> {version}</span>}
     </span>
