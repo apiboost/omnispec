@@ -128,7 +128,8 @@ See the [Security Model](./security.md#the-built-in-proxy) for how each protecti
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `rateLimitPerMinute` | `number` | `60` | Requests per minute per client key. |
-| `keyGenerator` | `(req) => string` | `req.ip` | Rate-limit key. Use a user/session id or an edge-supplied client IP when `trust proxy` can't identify clients. |
+| `keyGenerator` | `(req) => string` | `req.ip` (IPv6 grouped by `ipv6Subnet`) | Rate-limit key. Use a user/session id or an edge-supplied client IP when `trust proxy` can't identify clients. |
+| `ipv6Subnet` | `number` | `56` | IPv6 prefix length (1-128) the default key groups clients by, so one client can't rotate through its IPv6 allocation to reset the limit. Ignored when `keyGenerator` is set. |
 | `logger` | `{ warn(msg) }` | `console` | Receives one-time configuration warnings (e.g. `trust proxy` missing). |
 | `maxTimeout` | `number` | `30000` | Upper bound (ms) on each proxied request; the envelope's `timeout` can only lower it. |
 | `maxBodySize` | `number` | `1048576` | Max bytes of the forwarded request body (after base64 decoding) **and** of the upstream response body (after decompression). Over-limit requests get `413`, over-limit responses `502`. |
@@ -153,7 +154,10 @@ automatically unless you set it explicitly.
 
 ### Rate limiting behind a reverse proxy
 
-The limit is keyed on `req.ip`. Behind a reverse proxy, load balancer or CDN,
+The limit is keyed on `req.ip`. IPv4 clients are keyed per address; IPv6
+clients are grouped by their `/56` subnet (configurable with `ipv6Subnet`),
+because a single IPv6 client usually controls a whole block of addresses.
+Behind a reverse proxy, load balancer or CDN,
 `req.ip` is the proxy's address unless the host app sets Express's
 [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html), so every
 user shares one bucket and a single busy user throttles everyone. The router
