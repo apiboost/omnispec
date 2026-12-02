@@ -17,22 +17,31 @@ import type { ProxyDnsLookup } from './guarded-lookup'
 import { ResponseTooLargeError, sendUpstream } from './upstream-request'
 import { InvalidHeaderError, sanitizeRequestHeaders, sanitizeResponseHeaders } from './headers'
 import { isBinaryContentType } from '../core/utils/binary-response'
+import { ipSubnetKey } from '../core/utils/ip-classify'
 
 export interface ProxyRouterOptions {
   /**
    * Max requests per minute per client. Default: 60. Clients are keyed by
-   * `req.ip` unless `keyGenerator` is set. Behind a reverse proxy or load
-   * balancer the host app MUST set Express's `trust proxy` (e.g.
-   * `app.set('trust proxy', 1)`), otherwise every user shares the proxy's IP
-   * and one bucket.
+   * `req.ip` (IPv6 grouped by `ipv6Subnet`) unless `keyGenerator` is set.
+   * Behind a reverse proxy or load balancer the host app MUST set Express's
+   * `trust proxy` (e.g. `app.set('trust proxy', 1)`), otherwise every user
+   * shares the proxy's IP and one bucket.
    */
   rateLimitPerMinute?: number
   /**
-   * Derives the rate-limit key from the request. Default: `req.ip`. Use it to
-   * key on an authenticated user/session id, or on a client-IP header your
-   * edge sets, when `trust proxy` alone can't identify clients.
+   * Derives the rate-limit key from the request. Default: `req.ip`, with IPv6
+   * addresses grouped by `ipv6Subnet`. Use it to key on an authenticated
+   * user/session id, or on a client-IP header your edge sets, when
+   * `trust proxy` alone can't identify clients.
    */
   keyGenerator?: (req: Request) => string
+  /**
+   * IPv6 prefix length (1-128) the default rate-limit key groups addresses
+   * by, so a client can't rotate through its IPv6 allocation to get fresh
+   * buckets. Default: 56, matching express-rate-limit. Ignored when
+   * `keyGenerator` is set.
+   */
+  ipv6Subnet?: number
   /**
    * Receives one-time configuration warnings (e.g. `X-Forwarded-For` seen
    * while `trust proxy` is off). Default: `console`.
@@ -87,6 +96,7 @@ const DEFAULT_RATE_LIMIT = 60
 const DEFAULT_TIMEOUT = 30_000
 const DEFAULT_MAX_BODY = 1_048_576
 const DEFAULT_MAX_REDIRECTS = 0
+const DEFAULT_IPV6_SUBNET = 56
 const ENVELOPE_OVERHEAD = 64 * 1024
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
@@ -141,6 +151,7 @@ export const createProxyRouter = (options: ProxyRouterOptions = {}): Router => {
     dnsLookup,
     maxRedirects = DEFAULT_MAX_REDIRECTS,
     keyGenerator,
+    ipv6Subnet = DEFAULT_IPV6_SUBNET,
     // eslint-disable-next-line no-console
     logger = { warn: (message: string) => console.warn(message) },
   } = options
@@ -171,7 +182,14 @@ export const createProxyRouter = (options: ProxyRouterOptions = {}): Router => {
 
   const router = Router()
 
-  const rateLimitKey = (req: Request): string => keyGenerator?.(req) ?? req.ip ?? 'unknown'
+  if (!Number.isInteger(ipv6Subnet) || ipv6Subnet < 1 || ipv6Subnet > 128) {
+    throw new RangeError(`ipv6Subnet must be an integer from 1 to 128, got ${ipv6Subnet}`)
+  }
+
+  // Group IPv6 clients by subnet: keying on the full address would let one
+  // client rotate through its allocation to reset the limit.
+  const rateLimitKey = (req: Request): string =>
+    keyGenerator?.(req) ?? (req.ip ? ipSubnetKey(req.ip, ipv6Subnet) : 'unknown')
 
   // The router can't set the host app's `trust proxy`, but it can notice the
   // classic misconfiguration — requests arriving through a reverse proxy
@@ -204,8 +222,10 @@ export const createProxyRouter = (options: ProxyRouterOptions = {}): Router => {
         message: { error: 'Too many proxy requests. Please try again later.' },
         keyGenerator: rateLimitKey,
         // The router reports the trust-proxy misconfiguration itself (above),
-        // through the configurable logger.
-        validate: { xForwardedForHeader: false },
+        // through the configurable logger. The key-generator IP check (v8)
+        // only scans our wrapper's source for `req.ip`; `ipSubnetKey` already
+        // does the IPv6 grouping it asks for.
+        validate: { xForwardedForHeader: false, keyGeneratorIpFallback: false },
       }),
     )
   } catch {

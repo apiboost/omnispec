@@ -11,7 +11,7 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect } from 'vitest'
-import { isBlockedAddress, isPrivateIp, normalizeHostname } from './ip-classify'
+import { ipSubnetKey, isBlockedAddress, isPrivateIp, normalizeHostname } from './ip-classify'
 import * as serverGuard from '../../server/ssrf-guard'
 
 describe('ip-classify (isomorphic, jsdom)', () => {
@@ -71,5 +71,35 @@ describe('ip-classify (isomorphic, jsdom)', () => {
     expect(serverGuard.isPrivateIp).toBe(isPrivateIp)
     expect(serverGuard.isBlockedAddress).toBe(isBlockedAddress)
     expect(serverGuard.normalizeHostname).toBe(normalizeHostname)
+  })
+})
+
+describe('ipSubnetKey', () => {
+  it('keys IPv4 by the full address', () => {
+    expect(ipSubnetKey('198.51.100.7', 56)).toBe('198.51.100.7')
+  })
+
+  it.each(['::ffff:198.51.100.7', '::ffff:c633:6407'])('keys IPv4-mapped %s by its IPv4', (ip) => {
+    expect(ipSubnetKey(ip, 56)).toBe('198.51.100.7')
+  })
+
+  it('groups IPv6 addresses in the same subnet', () => {
+    const a = ipSubnetKey('2001:db8:1:2a00::1', 56)
+    const b = ipSubnetKey('2001:db8:1:2aff:ffff:ffff:ffff:ffff', 56)
+    expect(a).toBe('2001:db8:1:2a00:0:0:0:0/56')
+    expect(b).toBe(a)
+  })
+
+  it('separates IPv6 addresses in different subnets', () => {
+    expect(ipSubnetKey('2001:db8:1:2a00::1', 56)).not.toBe(ipSubnetKey('2001:db8:1:2b00::1', 56))
+  })
+
+  it('honors the prefix length, including /128', () => {
+    expect(ipSubnetKey('2001:db8::abcd:1', 64)).toBe('2001:db8:0:0:0:0:0:0/64')
+    expect(ipSubnetKey('2001:db8::abcd:1', 128)).toBe('2001:db8:0:0:0:0:abcd:1/128')
+  })
+
+  it('returns input that is not an IP literal unchanged', () => {
+    expect(ipSubnetKey('unknown', 56)).toBe('unknown')
   })
 })

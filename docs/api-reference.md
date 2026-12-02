@@ -385,7 +385,8 @@ Node-only entry point for the built-in Try-It proxy. Requires `express` (and opt
 | `maxRedirects` | `number` | `0` | Upstream redirects to follow. `0` returns the `3xx` as-is; each followed hop is re-validated and cross-origin hops drop credential headers |
 | `dnsLookup` | `ProxyDnsLookup` | OS resolver (`dns.lookup`) | Custom resolver. Every returned address is still validated, and the connection is pinned to a validated address |
 | `rateLimitPerMinute` | `number` | `60` | Requests per minute per client key (`express-rate-limit` if installed, else an in-memory limiter) |
-| `keyGenerator` | `(req: Request) => string` | `req.ip` | Derives the rate-limit key, e.g. a user/session id |
+| `keyGenerator` | `(req: Request) => string` | `req.ip` (IPv6 grouped by `ipv6Subnet`) | Derives the rate-limit key, e.g. a user/session id |
+| `ipv6Subnet` | `number` | `56` | IPv6 prefix length (1-128) the default rate-limit key groups clients by. Ignored when `keyGenerator` is set |
 | `logger` | `{ warn: (message: string) => void }` | `console` | Receives one-time configuration warnings (e.g. `X-Forwarded-For` seen while `trust proxy` is off) |
 | `onRequest` | `(audit: ProxyAuditEntry) => void` | — | Audit callback after each completed proxy request. Errors it throws are swallowed |
 

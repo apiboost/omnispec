@@ -433,6 +433,63 @@ describe('createProxyRouter — rate limiting behind a reverse proxy', () => {
     }
   })
 
+  it('groups IPv6 clients by subnet so rotating addresses does not reset the limit', async () => {
+    const proxy = await startProxy({ rateLimitPerMinute: 1 }, (app) => {
+      app.set('trust proxy', true)
+      app.use(express.json())
+    })
+    try {
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '2001:db8:1:2a00::1' })).status).toBe(200)
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '2001:db8:1:2a00::2' })).status).toBe(429)
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '2001:db8:1:2b00::1' })).status).toBe(200)
+    } finally {
+      await proxy.close()
+    }
+  })
+
+  it('groups IPv6 clients by a configured ipv6Subnet', async () => {
+    const proxy = await startProxy({ rateLimitPerMinute: 1, ipv6Subnet: 64 }, (app) => {
+      app.set('trust proxy', true)
+      app.use(express.json())
+    })
+    try {
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '2001:db8:1:2a00::1' })).status).toBe(200)
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '2001:db8:1:2a01::1' })).status).toBe(200)
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '2001:db8:1:2a01::2' })).status).toBe(429)
+    } finally {
+      await proxy.close()
+    }
+  })
+
+  it('keys IPv4 clients by individual address', async () => {
+    const proxy = await startProxy({ rateLimitPerMinute: 1 }, (app) => {
+      app.set('trust proxy', true)
+      app.use(express.json())
+    })
+    try {
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '198.51.100.7' })).status).toBe(200)
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '198.51.100.8' })).status).toBe(200)
+      expect((await proxy.send(ok(), { 'x-forwarded-for': '::ffff:198.51.100.7' })).status).toBe(429)
+    } finally {
+      await proxy.close()
+    }
+  })
+
+  it.each([0, 129, 56.5, Number.NaN])('rejects ipv6Subnet %s', (ipv6Subnet) => {
+    expect(() => createProxyRouter({ ipv6Subnet })).toThrow(RangeError)
+  })
+
+  it('does not trip express-rate-limit\'s IPv6 key-generator validation', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      createProxyRouter()
+      const codes = error.mock.calls.map(([err]) => (err as { code?: string })?.code)
+      expect(codes).not.toContain('ERR_ERL_KEY_GEN_IPV6')
+    } finally {
+      error.mockRestore()
+    }
+  })
+
   it('warns once when X-Forwarded-For arrives but the host app does not trust proxies', async () => {
     const warn = vi.fn()
     const proxy = await startProxy({ logger: { warn } }, (app) => app.use(express.json()))
