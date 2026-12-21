@@ -43,15 +43,18 @@ describe('AsyncApiSpec sidebar grouping mode', () => {
     expect(within(nav).getByText('sendOrderPlaced')).toBeInTheDocument()
   })
 
-  it('operation-mode nav items point at real DOM anchors, not dead ids (finding 2)', async () => {
+  it('operation-mode content renders a card per operation at the nav-targeted id', async () => {
     render(<AsyncApiSpec spec={spec} theme={{ base: 'light' }} defaultExpandOperations />)
     await screen.findByRole('navigation', { name: 'API navigation' })
     fireEvent.click(screen.getByRole('button', { name: /group by operation/i }))
 
-    // The operation block carries the same id the operation nav item targets, so
-    // scroll-spy can resolve it (the old synthetic `op::` ids matched nothing).
-    expect(document.getElementById('channel-user/signup-op-0')).not.toBeNull()
-    expect(document.getElementById('channel-order/placed-op-0')).not.toBeNull()
+    // Operation-first mode renders each operation as its own top-level card whose
+    // id matches the operation nav item's target, so scroll-spy can resolve it.
+    expect(document.getElementById('op-0')).not.toBeNull()
+    expect(document.getElementById('op-1')).not.toBeNull()
+    // Both operations are surfaced as cards (their ids become headings).
+    expect(screen.getAllByText('onUserSignup').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('sendOrderPlaced').length).toBeGreaterThan(0)
   })
 })
 

@@ -130,17 +130,48 @@ function PayloadBody({
 }
 
 /**
- * The Example tab. Prefers the message's declared `examples` (with a selector
- * when several are named); falls back to synthesizing one from the payload schema.
+ * Named examples carried by the payload *schema* itself (as opposed to the
+ * message object's `examples`). Covers the three shapes seen in the wild: a
+ * singular `example`, a JSON-Schema `examples` array, and an OpenAPI-style named
+ * `examples` map (whose entries may be a raw value or a `{ summary, value }`).
+ * Previously these were ignored and the Example tab synthesized a placeholder
+ * from the schema types instead of showing the author's actual example.
+ */
+function schemaExamples(schema?: Record<string, unknown>): NamedExample[] {
+  if (!schema) return []
+  if (schema.example !== undefined) return [{ name: 'default', value: schema.example }]
+  const ex = schema.examples
+  if (Array.isArray(ex)) {
+    return ex.map((value, i) => ({ name: `example ${i + 1}`, value }))
+  }
+  if (ex && typeof ex === 'object') {
+    return Object.entries(ex as Record<string, unknown>).map(([name, value]) => {
+      if (value && typeof value === 'object' && 'value' in (value as object)) {
+        const v = value as { summary?: string; value: unknown }
+        return { name, summary: v.summary, value: v.value }
+      }
+      return { name, value }
+    })
+  }
+  return []
+}
+
+/**
+ * The Example tab. Prefers the message's declared `examples`, then any example
+ * carried by the payload schema itself (`payload.example` / `payload.examples`),
+ * each with a selector when several are named; falls back to synthesizing one
+ * from the payload schema only when no example is declared anywhere.
  */
 function MessageExample({ message, schema }: { message: AsyncApiMessage; schema?: Record<string, unknown> }) {
-  const named: NamedExample[] = (message.examples ?? [])
+  const messageExamples: NamedExample[] = (message.examples ?? [])
     .filter((ex) => ex.payload !== undefined)
     .map((ex, i) => ({
       name: ex.name ?? `example ${i + 1}`,
       summary: ex.summary,
       value: ex.payload,
     }))
+
+  const named: NamedExample[] = messageExamples.length > 0 ? messageExamples : schemaExamples(schema)
 
   const [selectedName, setSelectedName] = useState(named[0]?.name ?? '')
   const active = named.find((ex) => ex.name === selectedName) ?? named[0]

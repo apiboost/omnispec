@@ -101,7 +101,7 @@ Hop-by-hop headers are also removed from the response envelope.
 
 A per-client limit (default **60 requests/minute**) throttles abuse. When [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit) is installed it is used; otherwise the middleware falls back to an in-memory limiter.
 
-Clients are keyed by `req.ip`. **Behind a reverse proxy, load balancer or CDN you must set Express's `trust proxy`** in the host app (e.g. `app.set('trust proxy', 1)`). Otherwise `req.ip` is the proxy's address and all users share one bucket. Alternatively, pass a `keyGenerator(req)` that returns a key your app trusts (for example an authenticated user id). If a request carries `X-Forwarded-For` while `trust proxy` is off, the router logs a one-time warning. See [Rate limiting behind a reverse proxy](./backend-integration.md#rate-limiting-behind-a-reverse-proxy).
+Clients are keyed by `req.ip`, with IPv6 addresses grouped by subnet (`/56` by default, set with `ipv6Subnet`) so one client can't rotate through its IPv6 allocation to reset the limit. **Behind a reverse proxy, load balancer or CDN you must set Express's `trust proxy`** in the host app (e.g. `app.set('trust proxy', 1)`). Otherwise `req.ip` is the proxy's address and all users share one bucket. Alternatively, pass a `keyGenerator(req)` that returns a key your app trusts (for example an authenticated user id). If a request carries `X-Forwarded-For` while `trust proxy` is off, the router logs a one-time warning. See [Rate limiting behind a reverse proxy](./backend-integration.md#rate-limiting-behind-a-reverse-proxy).
 
 ### Timeout and body-size enforcement
 
@@ -168,7 +168,7 @@ See [External `$ref` Resolution](./external-refs.md) for the full configuration 
 |---|---|---|
 | Spec fetch | Single `GET` to the spec URL only | Pass a string/object to avoid any fetch |
 | Try-It (direct) | Request from user's browser to target | `allowTryIt={false}` to disable |
-| Try-It (proxy) | Request from your server; SSRF-guarded | `allowedDomains`, `rateLimitPerMinute`, `keyGenerator`, `maxTimeout`, `maxBodySize`, `maxEnvelopeSize`, `maxRedirects` |
+| Try-It (proxy) | Request from your server; SSRF-guarded | `allowedDomains`, `rateLimitPerMinute`, `keyGenerator`, `ipv6Subnet`, `maxTimeout`, `maxBodySize`, `maxEnvelopeSize`, `maxRedirects` |
 | External cross-origin `$ref` | Blocked, for URL, string and object specs | `externalRefOrigins` allow-list (with hard fetch limits) |
 | Telemetry | None | — |
 

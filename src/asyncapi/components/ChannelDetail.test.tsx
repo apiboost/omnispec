@@ -570,4 +570,18 @@ describe('ChannelDetail header action badge', () => {
     // to the header.
     expect(screen.getByText('PUB / SUB')).toBeInTheDocument()
   })
+
+  it('renders no badge pill for a channel with no operations', () => {
+    const channel: AsyncApiChannel = {
+      name: 'ghost/channel',
+      address: 'ghost/channel',
+      operations: [],
+    }
+    const { container } = renderChannel(channel)
+    // A zero-operation channel previously rendered an empty (textless) coloured
+    // badge pill in its header. The badge is now suppressed; the address still
+    // shows (in the card title and the method bar path).
+    expect(container.querySelector('.omnispec-badge')).toBeNull()
+    expect(screen.getAllByText('ghost/channel').length).toBeGreaterThan(0)
+  })
 })

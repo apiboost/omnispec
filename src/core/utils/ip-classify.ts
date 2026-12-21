@@ -177,6 +177,32 @@ export const isBlockedAddress = (ip: string): boolean => {
 }
 
 /**
+ * Groups a client address for per-client limits. IPv4 is keyed as-is and an
+ * IPv4-mapped IPv6 address by its embedded IPv4. Any other IPv6 address is
+ * masked to its first `ipv6Subnet` bits and keyed as `prefix/len`, because one
+ * client typically holds a whole /64 or larger and could otherwise rotate
+ * through it for fresh limits. Input that isn't an IP literal is returned
+ * unchanged.
+ *
+ * @param ip - The client address (no brackets), e.g. Express's `req.ip`.
+ * @param ipv6Subnet - IPv6 prefix length to group by, 1-128.
+ * @returns The key that identifies the client's address group.
+ */
+export const ipSubnetKey = (ip: string, ipv6Subnet: number): string => {
+  if (parseIpv4(ip) !== null) return ip
+  const canonical = canonicalIpv6(ip)
+  const v6 = canonical === null ? null : hextetsOf(canonical)
+  if (canonical === null || v6 === null) return ip
+  const mapped = embeddedIpv4(canonical)
+  if (mapped !== null) return mapped
+  const masked = v6.map((hextet, i) => {
+    const bits = Math.min(16, Math.max(0, ipv6Subnet - 16 * i))
+    return hextet & ((0xffff << (16 - bits)) & 0xffff)
+  })
+  return `${masked.map((h) => h.toString(16)).join(':')}/${ipv6Subnet}`
+}
+
+/**
  * Canonicalizes a hostname the way the WHATWG URL parser does: lower-cased,
  * IPv4 shorthand (`2130706433`, `0177.0.0.1`, `0x7f.1`) expanded to a dotted
  * quad, IPv6 compressed. Brackets and a single trailing dot are removed.

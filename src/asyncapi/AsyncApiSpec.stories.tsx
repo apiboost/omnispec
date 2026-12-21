@@ -10,6 +10,7 @@
 
 import { AsyncApiSpec } from './AsyncApiSpec'
 import streetlightsYaml from '../__fixtures__/streetlights-asyncapi.yaml'
+import complexV3Yaml from '../__fixtures__/asyncapi-complex.yaml'
 
 export default {
   title: 'AsyncAPI/AsyncApiSpec',
@@ -46,5 +47,27 @@ export const RightSidebar = {
     theme: { base: 'light' },
     layout: 'sidebar',
     sidebarPosition: 'right',
+  },
+}
+
+// A 3.x document defaults to the operation-first view: operations render as
+// top-level cards (each linking to its channel), the sidebar groups by
+// operation, and the send/receive perspective legend appears.
+export const V3OperationFirst = {
+  args: {
+    spec: complexV3Yaml,
+    theme: { base: 'light' },
+    layout: 'sidebar',
+    defaultExpandOperations: true,
+  },
+}
+
+export const V3Reference = {
+  args: {
+    spec: complexV3Yaml,
+    theme: { base: 'light' },
+    layout: 'sidebar',
+    displayMode: 'reference',
+    defaultExpandOperations: true,
   },
 }

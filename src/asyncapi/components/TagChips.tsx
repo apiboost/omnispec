@@ -8,7 +8,7 @@
  * See LICENSE.md and LICENSING.md in the project root for license information.
  */
 
-import { css } from '@core/styles/css'
+import { css, cx } from '@core/styles/css'
 import { ExternalDocsLink } from '@asyncapi/components/ExternalDocsLink'
 import type { AsyncApiTag } from '@asyncapi/types/asyncapi.types'
 
@@ -42,7 +42,7 @@ export function TagChips({ tags, onTagClick, activeTag }: TagChipsProps) {
           {onTagClick ? (
             <button
               type="button"
-              className={tagChipButtonStyle}
+              className={cx(tagChipButtonStyle, tag.name === activeTag && tagChipButtonActiveStyle)}
               title={tag.description}
               aria-pressed={tag.name === activeTag}
               onClick={() => onTagClick(tag.name)}
@@ -95,5 +95,17 @@ const tagChipButtonStyle = css({
   cursor: 'pointer',
   '&:hover': {
     color: 'var(--omnispec-fg-primary)',
+  },
+})
+
+// The active (pressed) tag chip needs a visible state for sighted users, not
+// just `aria-pressed` for screen readers — a filled primary pill. The text uses
+// the paired `--omnispec-color-primary-text` token (not a hardcoded white) so a
+// theme with a light primary stays legible: contrast is the theme's token pair.
+const tagChipButtonActiveStyle = css({
+  backgroundColor: 'var(--omnispec-color-primary)',
+  color: 'var(--omnispec-color-primary-text)',
+  '&:hover': {
+    color: 'var(--omnispec-color-primary-text)',
   },
 })

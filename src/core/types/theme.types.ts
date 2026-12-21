@@ -40,6 +40,18 @@ export interface ThemeTokens {
   '--omnispec-color-publish': string
   '--omnispec-color-subscribe': string
 
+  // Paired on-color text for the method/action badge backgrounds above, so badge
+  // text stays legible in both themes (and is white-label controllable). Plus a
+  // generic on-accent text for badges painted with an arbitrary colour.
+  '--omnispec-color-get-text': string
+  '--omnispec-color-post-text': string
+  '--omnispec-color-put-text': string
+  '--omnispec-color-delete-text': string
+  '--omnispec-color-patch-text': string
+  '--omnispec-color-publish-text': string
+  '--omnispec-color-subscribe-text': string
+  '--omnispec-color-accent-text': string
+
   // Status colors
   '--omnispec-color-success': string
   '--omnispec-color-warning': string
