@@ -356,6 +356,27 @@ This single variable adjusts:
 | `--omnispec-color-publish` | `#0550ae` | `#58a6ff` | Publish/Send operations |
 | `--omnispec-color-subscribe` | `#1a7f37` | `#3fb950` | Subscribe/Receive operations |
 
+### Badge Text (On-Color) Colors
+
+Each method/action badge background above is paired with a text token so the label
+stays legible in both themes (the dark theme's accent colors are light, so their
+text is dark). **If you white-label a badge background to a light color, set its
+paired `-text` token to a dark color** (and vice versa) to keep contrast.
+
+| Token | Light Default | Dark Default | Description |
+|-------|--------------|-------------|-------------|
+| `--omnispec-color-get-text` | `#ffffff` | `#0d1117` | Text on the GET badge |
+| `--omnispec-color-post-text` | `#ffffff` | `#0d1117` | Text on the POST badge |
+| `--omnispec-color-put-text` | `#ffffff` | `#0d1117` | Text on the PUT badge |
+| `--omnispec-color-delete-text` | `#ffffff` | `#0d1117` | Text on the DELETE badge |
+| `--omnispec-color-patch-text` | `#ffffff` | `#0d1117` | Text on the PATCH badge |
+| `--omnispec-color-publish-text` | `#ffffff` | `#0d1117` | Text on the Publish/Send badge |
+| `--omnispec-color-subscribe-text` | `#ffffff` | `#0d1117` | Text on the Subscribe/Receive badge |
+| `--omnispec-color-accent-text` | `#ffffff` | `#ffffff` | Default text on an arbitrarily-colored badge (e.g. `x-badges`) |
+
+> Protocol badges and `x-badges` painted with an arbitrary brand/author color pick
+> black or white text automatically by luminance, so they need no paired token.
+
 ### Status Colors
 
 | Token | Light Default | Dark Default | Description |

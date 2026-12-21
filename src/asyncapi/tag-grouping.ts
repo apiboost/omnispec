@@ -8,11 +8,11 @@
  * See LICENSE.md and LICENSING.md in the project root for license information.
  */
 
-import type { AsyncApiChannel, ParsedAsyncApiSpec } from './types/asyncapi.types'
+import type { AsyncApiChannel, AsyncApiOperation, ParsedAsyncApiSpec } from './types/asyncapi.types'
 
 export type TagMeta = NonNullable<ParsedAsyncApiSpec['tags']>[number]
 
-export interface TagGroup {
+interface BaseTagGroup {
   /** Tag metadata, or undefined for the synthetic "Untagged" bucket. */
   tag?: TagMeta
   /**
@@ -23,7 +23,14 @@ export interface TagGroup {
   id: string
   /** Display label for the group. */
   label: string
+}
+
+export interface TagGroup extends BaseTagGroup {
   channels: AsyncApiChannel[]
+}
+
+export interface OperationTagGroup extends BaseTagGroup {
+  operations: AsyncApiOperation[]
 }
 
 export const UNTAGGED_LABEL = 'Untagged'
@@ -47,48 +54,55 @@ export function channelTagNames(channel: AsyncApiChannel): string[] {
   return Array.from(names)
 }
 
+/** The tag names an operation groups under (its own tags). */
+export function operationTagNames(operation: AsyncApiOperation): string[] {
+  return (operation.tags ?? []).map((t) => t.name)
+}
+
 /** True when at least one channel has a tag — i.e. grouping is meaningful. */
 export function hasAnyTags(channels: AsyncApiChannel[]): boolean {
   return channels.some((ch) => channelTagNames(ch).length > 0)
 }
 
+/** True when at least one operation carries a tag. */
+export function hasAnyOperationTags(operations: AsyncApiOperation[]): boolean {
+  return operations.some((op) => operationTagNames(op).length > 0)
+}
+
 /**
- * Group channels by the tags their operations carry. A channel with multiple
- * tags appears under each of its tag groups; channels with no tags fall into a
- * trailing "Untagged" group. Group order follows, in priority:
+ * Generic tag-grouping core shared by the channel-first and operation-first
+ * views. An item with multiple tags appears under each of its tag groups; items
+ * with no tags fall into a trailing "Untagged" group. Group order follows, in
+ * priority:
  *   1. the `x-tagGroups` order (when provided) — so the main content matches the
  *      sidebar, which nests groups under their `x-tagGroups` parent;
- *   2. then the document's declared `tags` order (tag descriptions/externalDocs
- *      order is preserved);
- *   3. then any tags only found on operations (alphabetical);
+ *   2. then the document's declared `tags` order;
+ *   3. then any tags only found on items (alphabetical);
  *   4. then "Untagged" last.
- * Groups with no channels are omitted.
+ * Groups with no items are omitted.
  */
-export function groupChannelsByTag(
-  channels: AsyncApiChannel[],
+function groupByTag<T>(
+  items: T[],
+  tagNamesOf: (item: T) => string[],
   specTags: ParsedAsyncApiSpec['tags'],
   xTagGroups?: ParsedAsyncApiSpec['tagGroups'],
-): TagGroup[] {
-  const byName = new Map<string, AsyncApiChannel[]>()
-  const untagged: AsyncApiChannel[] = []
+): Array<BaseTagGroup & { items: T[] }> {
+  const byName = new Map<string, T[]>()
+  const untagged: T[] = []
 
-  for (const channel of channels) {
-    const names = channelTagNames(channel)
+  for (const item of items) {
+    const names = tagNamesOf(item)
     if (names.length === 0) {
-      untagged.push(channel)
+      untagged.push(item)
       continue
     }
     for (const name of names) {
       const list = byName.get(name) ?? []
-      list.push(channel)
+      list.push(item)
       byName.set(name, list)
     }
   }
 
-  // Order priority: x-tagGroups order, then declared tag order, then
-  // operation-only tags (alphabetical). The sidebar nests groups under their
-  // x-tagGroup parent, so honoring x-tagGroups here keeps the main content in
-  // the same order as the nav (and matches 2.x).
   const xGrouped = (xTagGroups ?? []).flatMap((xg) => xg.tags).filter((name) => byName.has(name))
   const declared = (specTags ?? []).map((t) => t.name)
   const seen = new Set<string>(xGrouped)
@@ -112,16 +126,46 @@ export function groupChannelsByTag(
     return id
   }
 
-  const groups: TagGroup[] = orderedNames.map((name) => ({
+  const groups: Array<BaseTagGroup & { items: T[] }> = orderedNames.map((name) => ({
     tag: tagMetaByName.get(name) ?? { name },
     id: uniqueId(slugify(name)),
     label: tagMetaByName.get(name)?.displayName ?? name,
-    channels: byName.get(name) ?? [],
+    items: byName.get(name) ?? [],
   }))
 
   if (untagged.length > 0) {
-    groups.push({ tag: undefined, id: uniqueId('untagged'), label: UNTAGGED_LABEL, channels: untagged })
+    groups.push({ tag: undefined, id: uniqueId('untagged'), label: UNTAGGED_LABEL, items: untagged })
   }
 
   return groups
+}
+
+/**
+ * Group channels by the tags they (or their operations) carry. See `groupByTag`
+ * for ordering. The channel-first view's content + sidebar read this.
+ */
+export function groupChannelsByTag(
+  channels: AsyncApiChannel[],
+  specTags: ParsedAsyncApiSpec['tags'],
+  xTagGroups?: ParsedAsyncApiSpec['tagGroups'],
+): TagGroup[] {
+  return groupByTag(channels, channelTagNames, specTags, xTagGroups).map(({ items, ...g }) => ({
+    ...g,
+    channels: items,
+  }))
+}
+
+/**
+ * Group operations by their own tags, for the operation-first view (the 3.x
+ * default). Same ordering rules as `groupChannelsByTag`.
+ */
+export function groupOperationsByTag(
+  operations: AsyncApiOperation[],
+  specTags: ParsedAsyncApiSpec['tags'],
+  xTagGroups?: ParsedAsyncApiSpec['tagGroups'],
+): OperationTagGroup[] {
+  return groupByTag(operations, operationTagNames, specTags, xTagGroups).map(({ items, ...g }) => ({
+    ...g,
+    operations: items,
+  }))
 }

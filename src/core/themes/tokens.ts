@@ -35,6 +35,22 @@ export const lightTheme: ThemeTokens = {
   '--omnispec-color-publish': '#0550ae',
   '--omnispec-color-subscribe': '#1a7f37',
 
+  // Paired on-color text for the badges whose background is one of the themeable
+  // colors above. The light-theme backgrounds are dark enough for white text; the
+  // dark theme (below) flips these to dark text, since its accent colors are
+  // light and white-on-light fails contrast. A white-label theme that lightens a
+  // background should lighten/darken its paired `-text` to keep the badge legible.
+  '--omnispec-color-get-text': '#ffffff',
+  '--omnispec-color-post-text': '#ffffff',
+  '--omnispec-color-put-text': '#ffffff',
+  '--omnispec-color-delete-text': '#ffffff',
+  '--omnispec-color-patch-text': '#ffffff',
+  '--omnispec-color-publish-text': '#ffffff',
+  '--omnispec-color-subscribe-text': '#ffffff',
+  // Generic on-accent text for a badge painted with an arbitrary (e.g. x-badge
+  // or protocol-brand) colour the theme can't pair; overridable by white-label.
+  '--omnispec-color-accent-text': '#ffffff',
+
   '--omnispec-color-success': '#1a7f37',
   '--omnispec-color-warning': '#bf8700',
   '--omnispec-color-error': '#cf222e',
@@ -131,6 +147,17 @@ export const darkTheme: ThemeTokens = {
 
   '--omnispec-color-publish': '#58a6ff',
   '--omnispec-color-subscribe': '#3fb950',
+
+  // Dark-theme accent colours are light, so badge text is dark (white-on-light
+  // fails contrast). Paired with the backgrounds above.
+  '--omnispec-color-get-text': '#0d1117',
+  '--omnispec-color-post-text': '#0d1117',
+  '--omnispec-color-put-text': '#0d1117',
+  '--omnispec-color-delete-text': '#0d1117',
+  '--omnispec-color-patch-text': '#0d1117',
+  '--omnispec-color-publish-text': '#0d1117',
+  '--omnispec-color-subscribe-text': '#0d1117',
+  '--omnispec-color-accent-text': '#ffffff',
 
   '--omnispec-color-success': '#3fb950',
   '--omnispec-color-warning': '#d29922',

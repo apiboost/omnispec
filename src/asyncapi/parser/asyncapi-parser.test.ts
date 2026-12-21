@@ -169,6 +169,34 @@ describe('parseAsyncApiSpec', () => {
       expect(channel.operations[0].action).toBe('receive')
       expect(channel.operations[0].summary).toBe('Notified when a user signs up')
     })
+
+    it('back-references each operation to its channel and exposes a flat operations list', async () => {
+      const result = await parseAsyncApiSpec(JSON.stringify(v3Spec))
+
+      // The operation-first spine: every operation, each carrying the channel
+      // name + address it acts on (so an operation card can link to its channel).
+      expect(result.operations).toHaveLength(1)
+      const op = result.operations[0]
+      expect(op.operationId).toBe('onUserSignedUp')
+      expect(op.channelName).toBe('userSignedUp')
+      expect(op.channelAddress).toBe('user/signedup')
+      // It is the same operation object attached to the channel.
+      expect(result.channels[0].operations[0]).toBe(op)
+    })
+
+    it('marks an operation referencing an undefined channel as unassigned', async () => {
+      const spec = {
+        asyncapi: '3.0.0',
+        info: { title: 'Orphan', version: '1.0.0' },
+        channels: {},
+        operations: {
+          onGhost: { action: 'receive', channel: { $ref: '#/channels/ghost' } },
+        },
+      }
+      const result = await parseAsyncApiSpec(JSON.stringify(spec))
+      expect(result.operations).toHaveLength(1)
+      expect(result.operations[0].channelName).toBe('__unassigned__')
+    })
   })
 
   describe('multiple messages', () => {

@@ -82,7 +82,9 @@ const inactiveTabStyle = css({
 })
 
 const contentStyle = css({
-  padding: '0.5rem 0',
+  // Keep horizontal padding on mobile too — without it the tab content (e.g. an
+  // AsyncAPI "Payload Schema") sat flush against the left edge of its box.
+  padding: '0.5rem 0.75rem',
   boxShadow: '0 0 4px 0px var(--omnispec-border-color, #AEDEF9)',
   borderRadius: '0 0 0.375rem 0.375rem',
   marginTop: '-1px',

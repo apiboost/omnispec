@@ -308,13 +308,19 @@ export async function parseAsyncApiSpec(
     }
   })?.filter((tag) => !(tag as Record<string, unknown>)['x-internal'])
 
+  // The operation-first view's spine: every visible operation, flattened in
+  // channel order, each already carrying its channel back-reference.
+  const visibleChannels = channels.filter((ch) => !ch.xInternal)
+  const operations = visibleChannels.flatMap((ch) => ch.operations)
+
   return {
     title: api.info.title,
     description: api.info.description,
     version: api.info.version,
     specVersion: api.asyncapi,
     servers,
-    channels: channels.filter((ch) => !ch.xInternal),
+    channels: visibleChannels,
+    operations,
     components,
     tags,
     tagGroups: root['x-tagGroups'] as ParsedAsyncApiSpec['tagGroups'],
@@ -371,6 +377,13 @@ function extractChannelsV2(api: AsyncApiDocument, rawApi: AsyncApiDocument, defa
     }
 
     const raw = ch as Record<string, unknown>
+
+    // Back-reference each operation to its channel (2.x channel name == address)
+    // so the operation-first view can label and link the operation's channel.
+    for (const op of operations) {
+      op.channelName = channelName
+      op.channelAddress = channelName
+    }
 
     return {
       name: channelName,
@@ -597,11 +610,15 @@ function extractChannelsV3(
       if (operation.xInternal) continue
 
       if (channelName && channelMap.has(channelName)) {
-        channelMap.get(channelName)!.operations.push(operation)
+        const channel = channelMap.get(channelName)!
+        operation.channelName = channelName
+        operation.channelAddress = channel.address
+        channel.operations.push(operation)
       } else {
         // The operation references a channel that isn't defined in this
         // document (an invalid spec). Surface it under a synthetic group
         // rather than silently dropping it.
+        operation.channelName = '__unassigned__'
         orphanOperations.push(operation)
       }
     }
